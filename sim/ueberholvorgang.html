@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Der Überholvorgang</title>
+<style>
+/* Der Überholvorgang – 2D-Animation im Glas-Stil der Sammlung (Spec 2026-12-02-ueberholvorgang-design, §4).
+   Hell/Dunkel nur über prefers-color-scheme; Farben wie sammlung/seite/stil.css. */
+:root {
+  color-scheme: light dark;
+  --bg: #eef1f8; --txt: #111111; --mut: #5f6675; --akz: #007aff; --akzt: #ffffff;
+  --glas: rgba(255, 255, 255, .55); --glas2: rgba(255, 255, 255, .6); --rand: rgba(255, 255, 255, .85);
+  --schatten: 0 8px 32px rgba(31, 38, 135, .12); --glanz: rgba(255, 255, 255, .35);
+  --deckend: #f8f9fd; --deckend2: #ffffff; --schleier: rgba(0, 0, 0, .18); --segment-an: #ffffff;
+  --tapete:
+    radial-gradient(circle at 15% 20%, #ffd6e7 0, transparent 40%),
+    radial-gradient(circle at 85% 10%, #c7dcff 0, transparent 45%),
+    radial-gradient(circle at 70% 85%, #d4f5e9 0, transparent 45%),
+    radial-gradient(circle at 30% 90%, #e7dcff 0, transparent 40%);
+  /* Fahrzeuge (wie Original): A blau, B orange, C violett */
+  --a: #1f6fd6; --b: #e0661a; --c: #8b5cf6;
+  --beginn: #15803d; --ende: #c81e1e; --warn: #b45309; --lauf: #34c759;
+  --gitter: #d6dbe6; --achse: #8f98a3; --bereich: rgba(52, 199, 89, .14);
+  --linie: rgba(60, 70, 90, .16);
+  --strasse: #5b6270; --gras: #a9c79a; --gras2: #9fbf8f; --markierung: #f8f8f8; --schiene: rgba(60, 70, 90, .18);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b0d14; --txt: #f5f5f7; --mut: #a1a1aa; --akz: #0a84ff; --akzt: #ffffff;
+    --glas: rgba(30, 30, 40, .45); --glas2: rgba(255, 255, 255, .10); --rand: rgba(255, 255, 255, .14);
+    --schatten: 0 8px 32px rgba(0, 0, 0, .45); --glanz: rgba(255, 255, 255, .12);
+    --deckend: #1a1c28; --deckend2: #262938; --schleier: rgba(0, 0, 0, .4); --segment-an: #5b6078;
+    --tapete:
+      radial-gradient(circle at 15% 20%, #5b2a86 0, transparent 42%),
+      radial-gradient(circle at 85% 15%, #0f4c81 0, transparent 45%),
+      radial-gradient(circle at 70% 90%, #0b5d4b 0, transparent 45%),
+      radial-gradient(circle at 30% 85%, #3a1f5d 0, transparent 40%);
+    --a: #4da3ff; --b: #ff8a3d; --c: #a78bfa;
+    --beginn: #34c46b; --ende: #f05a5a; --warn: #f0a43a; --lauf: #30d158;
+    --gitter: rgba(255, 255, 255, .12); --achse: #737c88; --bereich: rgba(52, 199, 89, .12);
+    --linie: rgba(255, 255, 255, .14);
+    --strasse: #3a3f4b; --gras: #2f4a35; --gras2: #2a4330; --markierung: #d9d9d9; --schiene: rgba(255, 255, 255, .18);
+  }
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0; background-color: var(--bg); color: var(--txt);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 15px; line-height: 1.4; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+}
+button, a, input, select, label { font: inherit; color: inherit; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--akz); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+canvas, svg { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.klein { font-size: 13px; color: var(--mut); margin: 8px 2px 0; }
+
+/* Feststehender Farbverlauf hinter allem (eigenes Element: background-attachment: fixed kann Safari auf dem iPad nicht) */
+.tapete { position: fixed; inset: 0; z-index: -1; background: var(--tapete); pointer-events: none; }
+
+/* ---------- Glas ---------- */
+.glas {
+  background: var(--glas); border: 1px solid var(--rand);
+  -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%);
+  box-shadow: var(--schatten), inset 0 1px 0 var(--glanz);
+}
+.glas2 {
+  background: var(--glas2); border: 1px solid var(--rand);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+}
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .glas { background: var(--deckend); }
+  .glas2 { background: var(--deckend2); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glas { background: var(--deckend); }
+  .glas2 { background: var(--deckend2); }
+}
+
+/* ---------- Raster: Kopf über allem, links Einstellungen, rechts Straße / Diagramm / Kennwerte ---------- */
+.app {
+  display: grid; grid-template-columns: 300px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px; height: 100vh; height: 100dvh; min-height: 600px;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+.luecke { flex: 1; }
+
+/* ---------- Kopfleiste ---------- */
+.kopf {
+  grid-column: 1 / 3; border-radius: 20px; display: flex; align-items: center; gap: 8px 14px;
+  min-height: 60px; padding: 6px 10px 6px 16px;
+}
+.kopf h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
+/* Kennzeichen der Prüfungsdatei in der Kopfleiste (beim Rundgang sofort erkennbar) */
+.pruefungsmarke {
+  flex: none; padding: 3px 10px; border-radius: 6px; font-size: 13px; font-weight: 600; letter-spacing: .03em;
+  background: var(--txt); color: var(--bg); white-space: nowrap;
+}
+.zur-sammlung {
+  display: inline-flex; align-items: center; min-height: 44px; color: var(--akz); text-decoration: none; font-size: 15px; white-space: nowrap;
+}
+.rund {
+  flex: none; width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  padding: 0; font-size: 18px; line-height: 1;
+}
+.rund svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.kopf .rund { color: var(--akz); }
+
+.segment { display: inline-flex; border-radius: 12px; padding: 3px; flex: none; }
+.segment button {
+  min-height: 44px; min-width: 44px; padding: 0 14px; border: 0; border-radius: 9px; background: transparent;
+  font-size: 14px; white-space: nowrap;
+}
+.segment button[aria-pressed="true"] { background: var(--akz); color: var(--akzt); font-weight: 600; }
+.segment.voll-breit { display: flex; }
+.segment.voll-breit button { flex: 1; padding: 0 8px; }
+
+.pille {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 0 14px;
+  border-radius: 12px; font-size: 14px; white-space: nowrap; border: 1px solid var(--linie); background: var(--glas2);
+}
+.pille[aria-pressed="true"], .pille[aria-expanded="true"] { background: var(--akz); color: var(--akzt); border-color: transparent; font-weight: 600; }
+
+/* ---------- Seitenleiste ---------- */
+.seite { border-radius: 22px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.seite-schalter { display: none; }
+.seite-inhalt { display: flex; flex-direction: column; gap: 10px; padding: 14px; min-height: 100%; }
+.ueberschrift { font-size: 12px; font-weight: 600; color: var(--mut); margin: 0 2px 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  min-height: 44px; padding: 0 13px; border-radius: 999px; font-size: 14px; border: 1px solid var(--linie); background: var(--glas2);
+}
+.chip[aria-pressed="true"] { background: var(--akz); color: var(--akzt); border-color: transparent; font-weight: 600; }
+
+.gruppe { border-radius: 16px; padding: 0 12px; }
+.gruppe-kopf { display: flex; align-items: center; gap: 8px; }
+.gruppe-knopf {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0; border: 0; background: transparent;
+  font-size: 15px; font-weight: 600; text-align: left;
+}
+.gruppe-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gruppe-name small { font-weight: 400; color: var(--mut); font-size: 13px; }
+.pfeil { flex: none; width: 8px; height: 8px; margin: 0 4px 4px; border-right: 2px solid var(--mut); border-bottom: 2px solid var(--mut); transform: rotate(45deg); transition: transform .18s ease-out; }
+.gruppe-knopf[aria-expanded="true"] .pfeil { transform: translateY(4px) rotate(225deg); }
+.gruppe-inhalt { padding: 0 0 10px; }
+.punkt { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.punkt.a { background: var(--a); } .punkt.b { background: var(--b); } .punkt.c { background: var(--c); }
+.gruppe[data-gruppe="A"] { box-shadow: inset 3px 0 0 var(--a); }
+.gruppe[data-gruppe="B"] { box-shadow: inset 3px 0 0 var(--b); }
+.gruppe[data-gruppe="C"] { box-shadow: inset 3px 0 0 var(--c); }
+
+.schalter { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 44px; cursor: pointer; }
+.schalter input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.schalter span { position: relative; width: 46px; height: 28px; border-radius: 999px; background: rgba(120, 120, 128, .32); transition: background .15s; pointer-events: none; }
+.schalter span::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 24px; height: 24px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform .15s;
+}
+.schalter input:checked + span { background: var(--lauf); }
+.schalter input:checked + span::after { transform: translateX(18px); }
+.schalter input:focus-visible + span { outline: 3px solid var(--akz); outline-offset: 2px; }
+
+.regler { margin-top: 6px; }
+.regler-kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; }
+.zahl { display: inline-flex; align-items: center; gap: 4px; }
+.zahl input {
+  width: 68px; min-height: 44px; padding: 2px 6px; text-align: right; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums;
+  border: 1px solid var(--linie); border-radius: 8px; background: var(--glas2);
+}
+.zahl em { font-style: normal; font-size: 13px; color: var(--mut); min-width: 32px; }
+.regler-zeile { display: flex; align-items: center; gap: 6px; }
+.schritt {
+  flex: none; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--linie); background: var(--glas2);
+  font-size: 20px; line-height: 1; display: flex; align-items: center; justify-content: center; padding: 0;
+  -webkit-user-select: none; user-select: none;
+}
+.schritt:active { background: var(--akz); color: var(--akzt); }
+.mehr { min-height: 44px; padding: 0 2px; border: 0; background: transparent; color: var(--akz); font-size: 14px; }
+.mehr[aria-expanded="true"] span { display: inline-block; transform: rotate(90deg); }
+
+input[type=range] {
+  -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; width: 100%; height: 44px; margin: 0; background: transparent; --p: 50%;
+}
+input[type=range]:focus { outline: none; }
+input[type=range]::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: linear-gradient(to right, var(--akz) var(--p), var(--schiene) var(--p)); }
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 26px; height: 26px; margin-top: -10.5px; border-radius: 50%; background: #fff; border: 0;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
+}
+input[type=range]::-moz-range-track { height: 5px; border-radius: 3px; background: linear-gradient(to right, var(--akz) var(--p), var(--schiene) var(--p)); }
+input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); }
+input[type=range]:focus-visible::-webkit-slider-thumb { outline: 3px solid var(--akz); outline-offset: 2px; }
+
+.seite-unten { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 4px; }
+.segment.glas2, .rund.glas2 { border-color: var(--linie); }
+
+/* ---------- Hauptbereich ---------- */
+.haupt { display: grid; grid-template-rows: auto minmax(0, 1fr); grid-auto-rows: auto; gap: 12px; min-height: 0; min-width: 0; }
+.karte { border-radius: 22px; padding: 10px 14px 12px; min-width: 0; }
+.karte-kopf { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 8px; }
+.karte-kopf h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.status { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--mut); }
+.status i { width: 8px; height: 8px; border-radius: 50%; background: var(--mut); }
+.status.laeuft { color: var(--beginn); } .status.laeuft i { background: var(--lauf); }
+.status.beendet { color: var(--akz); } .status.beendet i { background: var(--akz); }
+.status.kollision { color: var(--ende); } .status.kollision i { background: var(--ende); }
+
+.strasse-rahmen { position: relative; }
+#strasse { display: block; width: 100%; height: 124px; border-radius: 12px; touch-action: pan-y; }
+.momentan {
+  position: absolute; right: 8px; top: 8px; z-index: 3; border-radius: 16px; padding: 8px 12px; max-width: calc(100% - 16px);
+}
+.momentan table { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.momentan th, .momentan td { padding: 2px 8px; text-align: right; white-space: nowrap; }
+.momentan th { color: var(--mut); font-weight: 500; font-size: 12px; }
+.momentan th:first-child, .momentan td:first-child { text-align: left; }
+.momentan .klein { margin: 4px 0 0; }
+
+.spieler { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.abspielen {
+  flex: none; width: 46px; height: 46px; border-radius: 50%; border: 0; background: var(--akz); color: var(--akzt);
+  display: inline-flex; align-items: center; justify-content: center; font-size: 17px; padding: 0;
+}
+.spieler #zeit { flex: 1 1 140px; }
+.t-anzeige { flex: none; min-width: 84px; text-align: right; font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
+.tempo-rahmen { flex: none; }
+#tempo {
+  min-height: 44px; padding: 0 10px; border-radius: 12px; font-size: 16px; -webkit-appearance: none; appearance: none; text-align: center;
+}
+
+.diagramm-karte { display: flex; flex-direction: column; min-height: 0; }
+.diagramm-rahmen { position: relative; flex: 1; min-height: 180px; }
+#diagramm { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: crosshair; overflow: visible; }
+.hinweis { margin: 4px 2px 0; font-size: 12px; color: var(--mut); }
+.legende { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 13px; color: var(--mut); }
+.legende span { display: inline-flex; align-items: center; gap: 5px; }
+.legende i { display: inline-block; width: 16px; height: 3px; border-radius: 2px; }
+.legende .la { background: var(--a); } .legende .lb { background: var(--b); }
+.legende .lc { background: repeating-linear-gradient(90deg, var(--c) 0 5px, transparent 5px 8px); }
+.legende .lber { height: 10px; background: var(--bereich); border: 1px solid rgba(52, 199, 89, .45); }
+
+/* Diagramm (SVG in echter Pixelgröße) */
+.d-gitter { stroke: var(--gitter); stroke-width: 1; }
+.d-achse { stroke: var(--achse); stroke-width: 1.5; fill: none; }
+.d-zahl { fill: var(--mut); font-size: 12px; }
+.d-titel { fill: var(--txt); font-size: 13px; font-style: italic; }
+.d-bereich { fill: var(--bereich); }
+.d-flaeche { fill: var(--a); opacity: .16; }
+.d-kurve { fill: none; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.d-blass { opacity: .28; }
+.d-a { stroke: var(--a); } .d-b { stroke: var(--b); } .d-c { stroke: var(--c); stroke-dasharray: 7 5; }
+.d-jetzt { stroke: var(--txt); stroke-opacity: .35; stroke-width: 1; }
+.d-punkt { stroke: var(--deckend2); stroke-width: 2; }
+.d-pa { fill: var(--a); } .d-pb { fill: var(--b); } .d-pc { fill: var(--c); }
+.d-marke { stroke-width: 1.6; stroke-dasharray: 6 4; }
+.d-beginn { stroke: var(--beginn); } .d-ende { stroke: var(--ende); }
+.d-marke-text { font-size: 12px; font-weight: 700; }
+.d-tbeginn { fill: var(--beginn); } .d-tende { fill: var(--ende); }
+.d-schild { fill: var(--deckend2); opacity: .9; }
+.d-ring { fill: var(--deckend2); stroke-width: 2.5; }
+.d-weg { stroke: var(--a); stroke-width: 2; fill: none; }
+.d-weg-hilfe { stroke: var(--a); stroke-opacity: .6; stroke-width: 1.2; stroke-dasharray: 2 3; }
+.d-weg-text { fill: var(--a); font-size: 12px; font-weight: 600; }
+.d-kollision { stroke: var(--ende); stroke-width: 3; }
+
+/* ---------- Kennwerte ---------- */
+.kennwerte { position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.wert { border-radius: 18px; padding: 8px 14px 9px; min-width: 0; }
+.wert small { display: block; color: var(--mut); font-size: 12px; }
+.wert b { display: block; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.25; white-space: nowrap; }
+.wert .d { display: block; color: var(--mut); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wert.beginn { box-shadow: var(--schatten), inset 3px 0 0 var(--beginn); }
+.wert.ende { box-shadow: var(--schatten), inset 3px 0 0 var(--ende); }
+.wert.gut b { color: var(--beginn); } .wert.knapp b { color: var(--warn); } .wert.schlecht b { color: var(--ende); }
+.wert.notiz { grid-column: 1 / -1; font-size: 14px; }
+.kennwerte.verdeckt .wert b { color: var(--mut); }
+.decke {
+  position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap;
+  border-radius: 18px; padding: 6px 12px; text-align: center;
+}
+.decke p { margin: 0; font-weight: 600; }
+.knopf-primaer {
+  min-height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--akz); color: var(--akzt); font-weight: 600; font-size: 15px;
+}
+
+/* ---------- Glasblatt „Gleichungen“ ---------- */
+.schleier { position: fixed; inset: 0; z-index: 20; background: var(--schleier); }
+.blatt {
+  position: fixed; z-index: 21; left: 50%; bottom: 14px; transform: translateX(-50%);
+  width: min(640px, calc(100vw - 28px)); max-height: calc(100vh - 28px); max-height: calc(100dvh - 28px);
+  overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  border-radius: 28px; padding: 12px 22px 20px; outline: none; animation: blatt-hoch .22s ease-out;
+}
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) { .blatt { background: var(--deckend); } }
+@keyframes blatt-hoch { from { opacity: 0; translate: 0 24px; } }
+@media (prefers-reduced-motion: reduce) { .blatt { animation: none; } .pfeil { transition: none; } }
+.blatt-kopf { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.blatt h2 { margin: 0; font-size: 20px; }
+.blatt h3 { margin: 14px 0 4px; font-size: 15px; }
+.blatt p { margin: 6px 0; font-size: 14px; }
+.gl { font-family: "Cambria Math", "STIX Two Math", "Times New Roman", serif; font-size: 17px; margin: 4px 0; overflow-x: auto; white-space: nowrap; }
+.gl sub { font-size: .7em; }
+.gl .klein { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; display: inline; }
+.blatt .modell { color: var(--mut); font-size: 13px; margin-top: 12px; }
+
+.toast {
+  position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 30; transform: translateX(-50%) translateY(20px);
+  opacity: 0; pointer-events: none; border-radius: 14px; padding: 10px 16px; font-size: 14px; max-width: min(560px, calc(100vw - 32px));
+  transition: opacity .25s, transform .25s;
+}
+.toast.zeigen { opacity: 1; transform: translateX(-50%); pointer-events: auto; }
+.toast input { display: block; width: 100%; margin-top: 6px; font-size: 16px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--rand); background: var(--deckend2); }
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) { .toast { background: var(--deckend); } }
+
+/* ---------- Schmal (≤ 900 px): Einstellungen als zuklappbare Leiste über der Straße ---------- */
+@media (max-width: 900px) {
+  .app { display: flex; flex-direction: column; height: auto; min-height: 100vh; gap: 10px; }
+  .kopf { flex-wrap: wrap; }
+  .seite { overflow: visible; border-radius: 20px; }
+  .seite-schalter {
+    display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 0 16px; border: 0; background: transparent;
+    font-size: 15px; font-weight: 600; text-align: left;
+  }
+  .seite-kurz { flex: 1; min-width: 0; font-weight: 400; color: var(--mut); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .seite-schalter[aria-expanded="true"] .pfeil { transform: translateY(4px) rotate(225deg); }
+  .seite-inhalt { display: none; padding-top: 0; min-height: 0; }
+  .seite.offen .seite-inhalt { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); align-items: start; }
+  .seite.offen .bereich-beispiele, .seite.offen .seite-unten { grid-column: 1 / -1; }
+  .haupt { display: flex; flex-direction: column; }
+  .diagramm-rahmen { flex: none; height: 340px; height: max(300px, calc(100vh - 640px)); }
+}
+@media (max-width: 600px) {
+  .app { padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); }
+  .kopf { padding: 6px 8px 8px 14px; }
+  .kopf h1 { font-size: 18px; flex: 1; }
+  .kopf .luecke { display: none; }
+  .kopf #modus { order: 5; }
+  .karte { padding: 10px 10px 12px; }
+  .spieler { flex-wrap: wrap; gap: 8px; }
+  .spieler #zeit { order: 5; flex: 1 1 100%; }
+  .t-anzeige { flex: 1; text-align: left; }
+  .diagramm-rahmen { height: 300px; }
+  .kennwerte { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .wert b { font-size: 20px; }
+  .blatt { left: 0; right: 0; bottom: 0; transform: none; width: auto; border-radius: 26px 26px 0 0; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+}
+
+</style>
+</head>
+<body>
+<div class="tapete" aria-hidden="true"></div>
+<div class="app" id="app">
+  <header class="kopf glas" id="kopf">
+    <a class="zur-sammlung" id="zur-sammlung" href="../" hidden>‹ Sammlung</a>
+    <h1 id="titel"></h1>
+    
+    <div class="segment glas2" id="modus" role="group" aria-label="Stufe">
+      <button type="button" data-modus="einfach" aria-pressed="false">Einstieg</button>
+      <button type="button" data-modus="voll" aria-pressed="true">Vertiefung</button>
+    </div>
+    <span class="luecke"></span>
+    <button type="button" class="rund glas2" id="teilen" title="Link zu genau dieser Einstellung teilen" aria-label="Link teilen">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg>
+    </button>
+    <button type="button" class="rund glas2" id="vollbild" title="Vollbild" aria-label="Vollbild">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
+    </button>
+  </header>
+
+  <aside class="seite glas" id="seite">
+    <button type="button" class="seite-schalter" id="seite-schalter" aria-expanded="false" aria-controls="seite-inhalt">
+      <span class="seite-schalter-titel">Einstellungen</span><span class="seite-kurz" id="seite-kurz"></span><span class="pfeil" aria-hidden="true"></span>
+    </button>
+    <div class="seite-inhalt" id="seite-inhalt">
+      <div class="bereich-beispiele" id="beispiele-bereich">
+        <div class="ueberschrift" id="beispiele-titel">Beispiele</div>
+        <div class="chips" id="beispiele" role="group" aria-labelledby="beispiele-titel"></div>
+      </div>
+
+      <section class="gruppe glas2" data-gruppe="A">
+        <div class="gruppe-kopf">
+          <button type="button" class="gruppe-knopf" aria-expanded="false" aria-controls="gruppe-A">
+            <i class="punkt a" aria-hidden="true"></i><span class="gruppe-name">Fahrzeug A <small>überholt</small></span><span class="pfeil" aria-hidden="true"></span>
+          </button>
+        </div>
+        <div class="gruppe-inhalt" id="gruppe-A" hidden>
+          <div class="regler-liste" data-felder="A"></div>
+          <button type="button" class="mehr" data-mehr="A" aria-expanded="false">Beschleunigung, Länge <span aria-hidden="true">›</span></button>
+          <div class="regler-liste" data-felder="A-mehr" hidden></div>
+        </div>
+      </section>
+
+      <section class="gruppe glas2" data-gruppe="B">
+        <div class="gruppe-kopf">
+          <button type="button" class="gruppe-knopf" aria-expanded="false" aria-controls="gruppe-B">
+            <i class="punkt b" aria-hidden="true"></i><span class="gruppe-name">Fahrzeug B <small>wird überholt</small></span><span class="pfeil" aria-hidden="true"></span>
+          </button>
+        </div>
+        <div class="gruppe-inhalt" id="gruppe-B" hidden>
+          <div class="regler-liste" data-felder="B"></div>
+          <button type="button" class="mehr" data-mehr="B" aria-expanded="false">Beschleunigung, Länge <span aria-hidden="true">›</span></button>
+          <div class="regler-liste" data-felder="B-mehr" hidden></div>
+        </div>
+      </section>
+
+      <section class="gruppe glas2" data-gruppe="C">
+        <div class="gruppe-kopf">
+          <button type="button" class="gruppe-knopf" aria-expanded="false" aria-controls="gruppe-C">
+            <i class="punkt c" aria-hidden="true"></i><span class="gruppe-name">Gegenverkehr C</span><span class="pfeil" aria-hidden="true"></span>
+          </button>
+          <label class="schalter" title="Gegenverkehr ein/aus"><input type="checkbox" id="c-an" role="switch" aria-label="Gegenverkehr C einblenden"><span aria-hidden="true"></span></label>
+        </div>
+        <div class="gruppe-inhalt" id="gruppe-C" hidden>
+          <p class="klein" id="c-aus-hinweis">Schalter einschalten, um ein entgegenkommendes Fahrzeug C einzublenden.</p>
+          <div class="regler-liste" data-felder="C"></div>
+        </div>
+      </section>
+
+      <section class="gruppe glas2" data-gruppe="abstand">
+        <div class="gruppe-kopf">
+          <button type="button" class="gruppe-knopf" aria-expanded="false" aria-controls="gruppe-abstand">
+            <span class="gruppe-name">Sicherheitsabstand <small id="regel-kurz"></small></span><span class="pfeil" aria-hidden="true"></span>
+          </button>
+        </div>
+        <div class="gruppe-inhalt" id="gruppe-abstand" hidden>
+          <div class="segment glas2 voll-breit" id="regel" role="group" aria-label="Sicherheitsabstand nach">
+            <button type="button" data-regel="tacho" aria-pressed="true">„halber Tacho“</button>
+            <button type="button" data-regel="zweiSekunden" aria-pressed="false">2-Sekunden-Regel</button>
+          </div>
+          <p class="klein" id="regel-text"></p>
+          <p class="klein" id="einstieg-hinweis" hidden>Beide Fahrzeuge fahren mit <b>konstanter Geschwindigkeit</b>. Fahrzeuglängen: Pkw 4,5 m, Lkw 12 m.</p>
+        </div>
+      </section>
+
+      <div class="seite-unten">
+        <div class="segment glas2" id="einheit" role="group" aria-label="Einheit der Geschwindigkeit">
+          <button type="button" data-einheit="kmh" aria-pressed="true">km/h</button>
+          <button type="button" data-einheit="ms" aria-pressed="false">m/s</button>
+        </div>
+        <button type="button" class="pille" id="vorhersage" aria-pressed="false" title="Ergebnisse zuerst verdecken, damit selbst gerechnet wird">◐ Vorhersage</button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="haupt">
+    <section class="karte glas draufsicht" aria-label="Draufsicht">
+      <div class="karte-kopf">
+        <h2>Draufsicht</h2>
+        <span class="status" id="status"><i aria-hidden="true"></i><span id="status-text"></span></span>
+        <span class="luecke"></span>
+        <button type="button" class="pille glas2" id="momentan-knopf" aria-expanded="false" aria-controls="momentan">Momentanwerte</button>
+      </div>
+      <div class="strasse-rahmen">
+        <canvas id="strasse" aria-label="Draufsicht auf die Straße mit den Fahrzeugen"></canvas>
+        <div class="momentan glas" id="momentan" hidden>
+          <table id="momentan-tabelle"></table>
+          <p class="klein" id="luecke-text"></p>
+        </div>
+      </div>
+      <div class="spieler">
+        <button type="button" class="abspielen" id="start" aria-label="Start"><span id="start-zeichen" aria-hidden="true">▶</span></button>
+        <button type="button" class="rund glas2" id="zurueck" title="Zurück auf t = 0" aria-label="Zurück auf t = 0">↺</button>
+        <input type="range" id="zeit" min="0" max="1000" step="1" value="0" aria-label="Zeit">
+        <output class="t-anzeige" id="t-anzeige" for="zeit">t = 0,0 s</output>
+        <label class="tempo-rahmen"><span class="sr">Tempo</span>
+          <select id="tempo" class="glas2" aria-label="Tempo">
+            <option value="0.25">0,25×</option><option value="0.5">0,5×</option>
+            <option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option>
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <section class="karte glas diagramm-karte" aria-label="Diagramm">
+      <div class="karte-kopf">
+        <div class="segment glas2" id="diagramm-wahl" role="group" aria-label="Diagramm">
+          <button type="button" data-diagramm="ort" aria-pressed="true">Zeit-Ort</button>
+          <button type="button" data-diagramm="geschwindigkeit" aria-pressed="false">Zeit-Geschwindigkeit</button>
+        </div>
+        <span class="legende" id="legende"></span>
+        <span class="luecke"></span>
+        <button type="button" class="pille glas2" id="gleichungen-knopf" aria-controls="gleichungen">ƒ Gleichungen</button>
+      </div>
+      <div class="diagramm-rahmen">
+        <svg id="diagramm" role="img" aria-label="Zeit-Ort-Diagramm"></svg>
+      </div>
+      <p class="hinweis" id="diagramm-hinweis">Ins Diagramm tippen oder waagrecht wischen, um zu einem Zeitpunkt zu springen.</p>
+    </section>
+
+    <section class="kennwerte" id="kennwerte" aria-label="Kennwerte des Überholvorgangs" aria-live="polite"></section>
+  </main>
+</div>
+
+<div class="schleier" id="schleier" hidden></div>
+<div class="blatt glas" id="gleichungen" role="dialog" aria-modal="true" aria-labelledby="gleichungen-titel" tabindex="-1" hidden>
+  <div class="blatt-kopf">
+    <h2 id="gleichungen-titel">Bewegungsfunktionen</h2>
+    <button type="button" class="rund glas2" id="gleichungen-zu" aria-label="Schließen">✕</button>
+  </div>
+  <div id="gleichungen-inhalt"></div>
+</div>
+<div class="toast glas" id="toast" role="status" aria-live="polite"></div>
+<script>
+(()=>{var Xe={titel:"Der \xDCberholvorgang",teile:{kennwerte:!0,gleichungen:!0,beispiele:!0,vorhersage:!0,teilen:!0,modusSchalter:!0,ueberholbereich:!0,status:!0,pruefungsmarke:!1}};var Ve=d=>d/3.6,ee={an:!1,x0:1300,v0:Ve(100),L:4.5},V=(d,n,u,k)=>({x0:d,v0:Ve(n),a:u,L:k}),ie=[{id:"lkw",modus:"voll",name:"Pkw \xFCberholt Lkw (konstante Geschwindigkeiten)",A:V(0,100,0,4.5),B:V(75,80,0,12),C:{...ee}},{id:"beschl",modus:"voll",name:"Pkw beschleunigt beim \xDCberholen",A:V(0,80,1.2,4.5),B:V(75,80,0,12),C:{...ee}},{id:"gegen",modus:"voll",name:"Mit Gegenverkehr \u2013 reicht der Platz?",A:V(0,100,0,4.5),B:V(75,80,0,12),C:{...ee,an:!0}},{id:"autob",modus:"voll",name:"Autobahn: Pkw \xFCberholt Pkw",A:V(0,140,0,4.5),B:V(90,110,0,4.5),C:{...ee}},{id:"lkw",modus:"einfach",name:"Pkw \xFCberholt Lkw (100 km/h gegen 80 km/h)",A:V(0,100,0,4.5),B:V(75,80,0,12),C:{...ee}},{id:"klein",modus:"einfach",name:"Kleiner Geschwindigkeitsunterschied (90 gegen 80 km/h)",A:V(0,90,0,4.5),B:V(75,80,0,12),C:{...ee}},{id:"gross",modus:"einfach",name:"Gro\xDFer Geschwindigkeitsunterschied (130 gegen 80 km/h)",A:V(0,130,0,4.5),B:V(75,80,0,12),C:{...ee}}];function $(d,n){if(d.a<0){let u=d.v0/-d.a;n>u&&(n=u)}return d.x0+d.v0*n+.5*d.a*n*n}function q(d,n){return d.a<0?Math.max(0,d.v0+d.a*n):d.v0+d.a*n}function Be(d,n){return n==="zweiSekunden"?2*d:d*3.6/2}var ae=(d,n)=>d.x0-d.v0*n;function ye(d,n,u,k=.01){if(d(n))return n;let C=n;for(let R=n+k;R<=u+1e-9;R+=k){if(d(R)){let v=C,I=R;for(let p=0;p<40;p++){let M=(v+I)/2;d(M)?I=M:v=M}return I}C=R}return null}var Oe=d=>(d=Math.min(Math.max(d,0),1),d*d*(3-2*d));function be(d,n){if(d.tBeginn==null)return 0;let u=Oe((n-d.tBeginn)/1.5),k=d.tEnde!=null?Oe((n-d.tEnde)/1.5):0;return u-k}function pe(d){let{A:n,B:u,regel:k}=d,C=d.C??ee,R=M=>Be(M,k),v=M=>$(u,M)-u.L-$(n,M)-R(q(n,M)),I=M=>$(n,M)-n.L-$(u,M)-R(q(u,M)),p={tBeginn:null,tEnde:null,tKollision:null,T:40,fehler:null,sofort:!1,minAbstand:null,tMinAbstand:null};if($(n,0)>$(u,0)-u.L?p.fehler="aVorB":(p.tBeginn=ye(M=>v(M)<=0,0,180),p.tBeginn===0&&(p.sofort=!0),p.tBeginn!=null&&(p.tEnde=ye(M=>I(M)>=0,p.tBeginn,180))),p.tEnde!=null?p.T=Math.min(180,p.tEnde+Math.max(4,.25*p.tEnde)):p.tBeginn!=null?p.T=Math.min(180,Math.max(40,p.tBeginn+40)):p.T=40,d.zeitraum>0&&(p.T=d.zeitraum),C.an&&p.tBeginn!=null){let M=p.T;if(p.tKollision=ye(X=>{if(be(p,X)<=.35)return!1;let J=$(n,X),O=ae(C,X);return J>=O&&J-n.L<=O+C.L},p.tBeginn,M,.005),p.tKollision!=null)p.T=p.tKollision;else{let X=1/0,J=null;for(let O=p.tBeginn;O<=M;O+=.01){if(be(p,O)<=.35)continue;let re=ae(C,O)-$(n,O);re>=0&&re<X&&(X=re,J=O)}J!=null&&(p.minAbstand=X,p.tMinAbstand=J)}}return p}function We(d){let n=pe(d);if(n.tBeginn==null)return null;let{A:u,B:k}=d,C=d.C??ee,R=n.tBeginn,v=n.tEnde,I=v!=null,p=n.minAbstand!=null?n.minAbstand/(q(u,n.tMinAbstand)+C.v0):null,M=null;return C.an&&(n.tKollision!=null?M="kollision":n.minAbstand!=null?M=p<2?"knapp":"ausreichend":M="keinKonflikt"),{beginn:R,ende:v,dauer:I?v-R:null,wegA:I?$(u,v)-$(u,R):null,wegB:I?$(k,v)-$(k,R):null,xABeginn:$(u,R),xBBeginn:$(k,R),vABeginn:q(u,R),xAEnde:I?$(u,v):null,xBEnde:I?$(k,v):null,vAEnde:I?q(u,v):null,sofort:n.sofort,kollision:n.tKollision!=null?{t:n.tKollision,xA:$(u,n.tKollision)}:null,gegenverkehr:M,knapp:M==="knapp",minAbstand:n.minAbstand,tMinAbstand:n.tMinAbstand,zeitBisTreffen:p,T:n.T}}var c=d=>document.querySelector(d),_=d=>[...document.querySelectorAll(d)],Z=(d,n,u)=>Math.min(Math.max(d,n),u);function E(d,n=1){return Number.isFinite(d)?(Math.abs(d)<.5*Math.pow(10,-n)&&(d=0),d.toLocaleString("de-DE",{minimumFractionDigits:n,maximumFractionDigits:n,useGrouping:!1}).replace("-","\u2212")):"\u2013"}var Ze={"voll:lkw":"Pkw \xFCberholt Lkw","voll:beschl":"Beschleunigen","voll:gegen":"Gegenverkehr","voll:autob":"Autobahn","einfach:lkw":"Pkw \xFCberholt Lkw","einfach:klein":"Kleiner Unterschied","einfach:gross":"Gro\xDFer Unterschied"},je={A:[{k:"v0",geschw:!0},{k:"x0",lab:"Startort <i>x</i><sub>0</sub>",einheit:"m",min:-100,max:300,step:1,gross:5,d:0},{k:"a",lab:"Beschleunigung <i>a</i>",einheit:"m/s\xB2",min:-4,max:4,step:.1,gross:.1,d:1,mehr:!0},{k:"L",lab:"Fahrzeugl\xE4nge <i>L</i>",einheit:"m",min:3,max:20,step:.5,gross:.5,d:1,mehr:!0}],B:[{k:"v0",geschw:!0},{k:"x0",lab:"Startort <i>x</i><sub>0</sub>",einheit:"m",min:-50,max:400,step:1,gross:5,d:0},{k:"a",lab:"Beschleunigung <i>a</i>",einheit:"m/s\xB2",min:-4,max:4,step:.1,gross:.1,d:1,mehr:!0},{k:"L",lab:"Fahrzeugl\xE4nge <i>L</i>",einheit:"m",min:3,max:20,step:.5,gross:.5,d:1,mehr:!0}],C:[{k:"x0",lab:"Startort <i>x</i><sub>0</sub>",einheit:"m",min:100,max:2500,step:10,gross:50,d:0},{k:"v0",geschw:!0,lab:"Geschwindigkeit |<i>v</i>|"},{k:"L",lab:"Fahrzeugl\xE4nge <i>L</i>",einheit:"m",min:3,max:20,step:.5,gross:.5,d:1}]},Se={an:!1,x0:1300,v0:100/3.6,L:4.5},mt=150,_e={k:0,x0:0};function Ye(d){let n={modus:"voll",einheit:"kmh",regel:"tacho",A:{},B:{},C:{...Se},beispiel:null,vorhersage:!1,aufgedeckt:!1,t:0,laeuft:!1,tempo:1,diagramm:"ort",offen:"A",mehr:{A:!1,B:!1}},u=pe({A:ie[0].A,B:ie[0].B,C:Se,regel:"tacho"}),k=null,C={},R=null,v=()=>n.modus==="einfach",I=t=>n.einheit==="kmh"?t*3.6:t,p=()=>n.einheit==="kmh"?"km/h":"m/s",M=t=>`${E(I(t),n.einheit==="kmh"?0:1)} ${p()}`,X=t=>Be(t,n.regel),J=()=>!n.vorhersage||n.aufgedeckt,O=()=>({A:n.A,B:n.B,C:v()?{...n.C,an:!1}:n.C,regel:n.regel,zeitraum:d.zeitraum});document.title=d.titel,c("#titel").textContent=d.titel,location.pathname.includes("/sim/")&&(c("#zur-sammlung").hidden=!1);let re;function Me(t,e=3500){let s=c("#toast");s.innerHTML=t,s.classList.add("zeigen"),clearTimeout(re),re=setTimeout(()=>s.classList.remove("zeigen"),e)}function we(){let t=getComputedStyle(document.documentElement),e=s=>t.getPropertyValue(s).trim();C={a:e("--a"),b:e("--b"),c:e("--c"),txt:e("--txt"),mut:e("--mut"),ende:e("--ende"),strasse:e("--strasse"),gras:e("--gras"),gras2:e("--gras2"),markierung:e("--markierung")}}function ke(t){let e=ie.find(s=>s.id===t&&s.modus===n.modus)??ie.find(s=>s.modus===n.modus);n.A={...e.A},n.B={...e.B},n.C={...e.C},n.beispiel=e.id,n.t=0,n.laeuft=!1,te()}function Je(){c("#beispiele").innerHTML=ie.filter(t=>t.modus===n.modus).map(t=>`<button type="button" class="chip" data-beispiel="${t.id}" title="${t.name}" aria-pressed="false">${Ze[`${t.modus}:${t.id}`]??t.name}</button>`).join("")}let ze=[],ve=t=>t.geschw?n.einheit==="kmh"?{min:0,max:200,step:1,gross:5,d:0,einheit:"km/h"}:{min:0,max:56,step:.1,gross:1,d:1,einheit:"m/s"}:t,Qe=(t,e)=>e.lab?e.lab:v()?"Geschwindigkeit <i>v</i>":"Geschwindigkeit <i>v</i><sub>0</sub>";function Ce(t){let e=(t.value-t.min)/(t.max-t.min)*100;t.style.setProperty("--p",`${Z(e,0,100)}%`)}function et(){for(let t of["A","B","C"])for(let e of je[t]){let s=c(`[data-felder="${t}${e.mehr?"-mehr":""}"]`),l=`feld-${t}-${e.k}`,i=document.createElement("div");i.className="regler",i.dataset.feld=`${t}-${e.k}`,i.innerHTML=`<div class="regler-kopf"><label for="${l}"></label>
+          <span class="zahl"><input type="text" inputmode="decimal" autocomplete="off" id="${l}"><em></em></span></div>
+          <div class="regler-zeile"><button type="button" class="schritt" data-d="-1" aria-label="verkleinern">\u2212</button>
+          <input type="range" aria-label="Fahrzeug ${t}">
+          <button type="button" class="schritt" data-d="1" aria-label="vergr\xF6\xDFern">+</button></div>`,s.appendChild(i);let r={fz:t,f:e,el:i,lab:i.querySelector("label"),zahl:i.querySelector("input[type=text]"),regler:i.querySelector("input[type=range]"),em:i.querySelector("em")};ze.push(r);let g=o=>{if(!Number.isFinite(o)){Ie();return}let m=ve(e);o=Z(o,m.min,m.max),e.geschw&&n.einheit==="kmh"&&(o/=3.6),n[t][e.k]=o,n.beispiel=null,te()},a=()=>e.geschw?I(n[t][e.k]):n[t][e.k];r.regler.addEventListener("input",()=>g(parseFloat(r.regler.value))),r.zahl.addEventListener("change",()=>g(parseFloat(r.zahl.value.replace(",",".")))),r.zahl.addEventListener("keydown",o=>{o.key==="Enter"&&r.zahl.blur()});for(let o of i.querySelectorAll(".schritt")){let m=null,L=null,w=()=>{let H=ve(e),P=Number(o.dataset.d),W=Math.round((a()+P*H.gross)/H.gross)*H.gross;g(Number(W.toFixed(4)))},N=()=>{clearTimeout(m),clearInterval(L),m=L=null};o.addEventListener("pointerdown",H=>{H.preventDefault(),w(),m=setTimeout(()=>{L=setInterval(w,90)},420)});for(let H of["pointerup","pointerleave","pointercancel"])o.addEventListener(H,N);o.addEventListener("keydown",H=>{(H.key==="Enter"||H.key===" ")&&(H.preventDefault(),w())}),o.addEventListener("contextmenu",H=>H.preventDefault())}}}function Ie(){for(let e of ze){let s=ve(e.f),l=e.f.geschw?I(n[e.fz][e.f.k]):n[e.fz][e.f.k],i=Qe(e.fz,e.f);e.lab.innerHTML!==i&&(e.lab.innerHTML=i);let r=e.lab.textContent;e.regler.setAttribute("aria-label",`${r} (Fahrzeug ${e.fz})`),e.el.querySelector('[data-d="-1"]').setAttribute("aria-label",`${r} von ${e.fz} verkleinern`),e.el.querySelector('[data-d="1"]').setAttribute("aria-label",`${r} von ${e.fz} vergr\xF6\xDFern`),e.regler.min=s.min,e.regler.max=s.max,e.regler.step=s.step,e.regler.value=l,Ce(e.regler),e.em.textContent=s.einheit,document.activeElement!==e.zahl&&(e.zahl.value=E(Math.round(l/s.step)*s.step,s.d).replace("\u2212","-"))}let t=n.C.an&&!v();c("#c-an").checked=t,c('[data-felder="C"]').hidden=!t,c("#c-aus-hinweis").hidden=t}function de(){for(let t of _(".gruppe")){let e=t.dataset.gruppe,s=n.offen===e&&!t.hidden;t.querySelector(".gruppe-knopf").setAttribute("aria-expanded",String(s)),t.querySelector(".gruppe-inhalt").hidden=!s}for(let t of["A","B"]){let e=c(`[data-mehr="${t}"]`);e.setAttribute("aria-expanded",String(n.mehr[t])),e.hidden=v(),c(`[data-felder="${t}-mehr"]`).hidden=v()||!n.mehr[t]}}function Fe(){for(let t of _("#modus [data-modus]"))t.setAttribute("aria-pressed",String(t.dataset.modus===n.modus));c('[data-gruppe="C"]').hidden=v(),c("#regel").hidden=v(),c("#einstieg-hinweis").hidden=!v(),c('[data-diagramm="geschwindigkeit"]').hidden=v(),v()&&(n.diagramm="ort"),v()&&n.offen==="C"&&(n.offen="A"),Je(),de()}function tt(t){if(t===n.modus)return;let e=n.beispiel;n.modus=t,n.laeuft=!1,n.t=0,Fe();let s=l=>ie.some(i=>i.modus===t&&i.id===l);if(t==="einfach"){if(n.regel="tacho",e!=null){ke(s(e)?e:"lkw");return}n.A.a=0,n.B.a=0,n.A.L=4.5,n.B.L=12,n.C.an=!1}else s(e)||(n.beispiel=null);te()}function nt(){let t=O();u=pe(t),k=We(t),n.t=Z(n.t,0,u.T)}function te(){n.aufgedeckt=!1,nt(),Ie(),$e(),Ke(),it(),Q(),ot()}let Re={tacho:"Sicherheitsabstand in m = halber Zahlenwert der Geschwindigkeit in km/h (z. B. 100 km/h \u2192 50 m).",zweiSekunden:"Sicherheitsabstand = Strecke, die in 2 s zur\xFCckgelegt wird: <i>d</i> = <i>v</i> \xB7 2 s."};function $e(){c("#regel-kurz").textContent=n.regel==="tacho"?"\u201Ehalber Tacho\u201C":"2-Sekunden-Regel",c("#regel-text").innerHTML=v()?`Regel \u201Ehalber Tacho\u201C: ${Re.tacho}`:Re[n.regel];for(let i of _("#regel [data-regel]"))i.setAttribute("aria-pressed",String(i.dataset.regel===n.regel));for(let i of _("#einheit [data-einheit]"))i.setAttribute("aria-pressed",String(i.dataset.einheit===n.einheit));for(let i of _("#beispiele [data-beispiel]"))i.setAttribute("aria-pressed",String(i.dataset.beispiel===n.beispiel));for(let i of _("#diagramm-wahl [data-diagramm]"))i.setAttribute("aria-pressed",String(i.dataset.diagramm===n.diagramm));c("#vorhersage").setAttribute("aria-pressed",String(n.vorhersage));let t=ie.find(i=>i.id===n.beispiel&&i.modus===n.modus);c("#seite-kurz").textContent=t?Ze[`${t.modus}:${t.id}`]:"eigene Werte";let e=n.C.an&&!v(),s='<span><i class="la"></i>A</span><span><i class="lb"></i>B</span>';e&&(s+='<span><i class="lc"></i>C</span>'),J()&&k&&(s+='<span><i class="lber"></i>\xDCberholvorgang</span>'),c("#legende").innerHTML=s;let l=n.diagramm==="ort";c("#diagramm").setAttribute("aria-label",l?"Zeit-Ort-Diagramm":"Zeit-Geschwindigkeit-Diagramm")}let Ke=()=>{let t=c("#kennwerte"),e=(o,m,L="",w="")=>`<div class="wert glas ${w}"><small>${o}</small><b>${m}</b>${L?`<span class="d">${L}</span>`:'<span class="d">&nbsp;</span>'}</div>`,s=o=>`<div class="wert glas notiz">${o}</div>`;if(u.fehler==="aVorB"){t.classList.remove("verdeckt"),t.innerHTML=s("<b>Kein \xDCberholvorgang:</b> Fahrzeug A muss zu Beginn hinter Fahrzeug B fahren. Verkleinere den Startort von A oder vergr\xF6\xDFere den Startort von B.");return}if(!k){t.classList.remove("verdeckt"),t.innerHTML=s(`<b>A kommt nicht zum \xDCberholen:</b> Im betrachteten Zeitraum (bis ${180} s) kommt Fahrzeug A nicht bis auf den Sicherheitsabstand an Fahrzeug B heran. ${v()?"Fahrzeug A muss schneller fahren als Fahrzeug B.":"Ist A schneller als B?"}`);return}let l=n.vorhersage&&!n.aufgedeckt;t.classList.toggle("verdeckt",l);let i=n.C.an&&!v(),r="";if(l){for(let o of["\xDCberholdauer \u0394t","\xDCberholweg von A","Beginn","Ende"])r+=e(o,"?");i&&(r+=e("Gegenverkehr","?")),r+='<div class="decke glas"><p>Erst selbst berechnen \u2013 dann aufdecken!</p><button type="button" class="knopf-primaer" id="aufdecken">Aufdecken</button></div>',t.innerHTML=r;return}let g=k.ende!=null&&!(k.kollision&&k.ende>k.kollision.t),a=k.kollision?"Kollision vorher":"nicht erreicht (bis 180 s)";if(r+=e("\xDCberholdauer \u0394t",g?`${E(k.dauer,1)} s`:"\u2013",g?"\u0394t = <i>t</i><sub>Ende</sub> \u2212 <i>t</i><sub>Beginn</sub>":a),r+=e("\xDCberholweg von A",g?`${E(k.wegA,0)} m`:"\u2013",g?`B f\xE4hrt in \u0394t ${E(k.wegB,0)} m`:a),r+=e("Beginn",`<i>t</i> = ${E(k.beginn,1)} s`,k.sofort?"sofort: A schon im Sicherheitsabstand":`Ort von A: <i>x</i> = ${E(k.xABeginn,0)} m`,"beginn"),r+=e("Ende",g?`<i>t</i> = ${E(k.ende,1)} s`:"\u2013",g?`Ort von A: <i>x</i> = ${E(k.xAEnde,0)} m`:a,"ende"),i)if(k.gegenverkehr==="kollision")r+=e("Gegenverkehr","Kollision!",`bei <i>t</i> = ${E(k.kollision.t,1)} s, <i>x</i> = ${E(k.kollision.xA,0)} m`,"schlecht");else if(k.gegenverkehr==="knapp"||k.gegenverkehr==="ausreichend"){let o=k.gegenverkehr==="knapp";r+=e("Gegenverkehr",o?"Sehr knapp!":"Ausreichend Platz",`kleinster Abstand A\u2013C: ${E(k.minAbstand,0)} m (\u2248 ${E(k.zeitBisTreffen,1)} s)`,o?"knapp":"gut")}else r+=e("Gegenverkehr","Kein Konflikt","C ist bereits vorbei","gut");t.innerHTML=r},it=()=>{let{A:t,B:e,C:s}=n,l=(a,o=2)=>E(a,o).replace(/,?0+$/,"").replace(/,$/,""),i=(a,o)=>{let m=`<i>x</i><sub>${o}</sub>(<i>t</i>) = ${l(a.x0,1)} m + ${l(a.v0)} m/s \xB7 <i>t</i>`;a.a!==0&&(m+=` ${a.a<0?"\u2212":"+"} \xBD \xB7 ${l(Math.abs(a.a))} m/s\xB2 \xB7 <i>t</i>\xB2`);let L=`<i>v</i><sub>${o}</sub>(<i>t</i>) = ${l(a.v0)} m/s`;a.a!==0&&(L+=` ${a.a<0?"\u2212":"+"} ${l(Math.abs(a.a))} m/s\xB2 \xB7 <i>t</i>`);let w=a.a<0&&a.v0>0?` <span class="klein">(gilt bis zum Stillstand nach ${E(a.v0/-a.a,1)} s)</span>`:"";return`<div class="gl">${m}${w}</div>${v()?"":`<div class="gl">${L}</div>`}`},r=v()?"<p>Bei konstanter Geschwindigkeit gilt <i>x</i>(<i>t</i>) = <i>x</i><sub>0</sub> + <i>v</i> \xB7 <i>t</i>. Geschwindigkeiten in m/s:</p>":"";r+=`<h3 style="color:var(--a)">Fahrzeug A</h3>${i(t,"A")}<h3 style="color:var(--b)">Fahrzeug B</h3>${i(e,"B")}`,s.an&&!v()&&(r+=`<h3 style="color:var(--c)">Gegenverkehr C</h3><div class="gl"><i>x</i><sub>C</sub>(<i>t</i>) = ${l(s.x0,1)} m \u2212 ${l(s.v0)} m/s \xB7 <i>t</i></div>`);let g=n.regel==="tacho"?"\u201Ehalber Tacho\u201C: Zahlenwert des Abstands in m = \xBD \xB7 Zahlenwert der Geschwindigkeit in km/h":"2-Sekunden-Regel: <i>d</i> = <i>v</i> \xB7 2 s";r+=`<h3>So ist der \xDCberholvorgang festgelegt</h3>
+      <p><b style="color:var(--beginn)">Beginn:</b> Der Abstand zwischen der Front von A und dem Heck von B ist auf den Sicherheitsabstand von A geschrumpft:</p>
+      <div class="gl"><i>x</i><sub>B</sub> \u2212 <i>L</i><sub>B</sub> \u2212 <i>x</i><sub>A</sub> = <i>d</i><sub>A</sub></div>
+      <p><b style="color:var(--ende)">Ende:</b> Fahrzeug B hat wieder seinen Sicherheitsabstand zum Heck von A:</p>
+      <div class="gl"><i>x</i><sub>A</sub> \u2212 <i>L</i><sub>A</sub> \u2212 <i>x</i><sub>B</sub> = <i>d</i><sub>B</sub></div>
+      <p class="modell">Sicherheitsabstand: ${g}.${v()?"":" Dabei z\xE4hlt jeweils die momentane Geschwindigkeit."} <i>L</i> ist die Fahrzeugl\xE4nge${v()?" (Pkw 4,5 m, Lkw 12 m)":""}, <i>x</i> der Ort der Fahrzeugfront.
+      Modell: geradlinige Bewegungen mit konstant${v()?"er Geschwindigkeit":"er Beschleunigung; ein bremsendes Fahrzeug bleibt nach dem Anhalten stehen"}.</p>`,c("#gleichungen-inhalt").innerHTML=r};function st(t){let e=Math.min(window.devicePixelRatio||1,3),s=t.getBoundingClientRect(),l=s.width,i=s.height;(t.width!==Math.round(l*e)||t.height!==Math.round(i*e))&&(t.width=Math.round(l*e),t.height=Math.round(i*e));let r=t.getContext("2d");return r.setTransform(e,0,0,e,0,0),r.clearRect(0,0,l,i),{ctx:r,W:l,H:i}}function se(t,e,s,l,i,r){r=Math.max(0,Math.min(r,l/2,i/2)),t.beginPath(),t.moveTo(e+r,s),t.arcTo(e+l,s,e+l,s+i,r),t.arcTo(e+l,s+i,e,s+i,r),t.arcTo(e,s+i,e,s,r),t.arcTo(e,s,e+l,s,r),t.closePath()}function lt(t,e,s){let l=parseInt(t.replace("#",""),16),i=l>>16&255,r=l>>8&255,g=l&255,a=o=>Math.round(o+(e-o)*s);return`rgb(${a(i)},${a(r)},${a(g)})`}function Le(t,e,s,l,i,r,g,a,o){if(o=o&&s/a>2.6,t.save(),t.translate(e,l),t.scale(i,1),t.fillStyle="rgba(0,0,0,.28)",se(t,-s+1.5,-a/2+2,s,a,4),t.fill(),o){let L=Math.max(s*.17,6);t.fillStyle=lt(r,255,.55),se(t,-s,-a/2,s-L-1.5,a,2),t.fill(),t.strokeStyle=r,t.lineWidth=1.2,t.stroke(),t.fillStyle=r,se(t,-L,-a/2+1,L,a-2,3),t.fill(),t.fillStyle="rgba(15,25,40,.65)",t.fillRect(-L*.42,-a/2+3,L*.22,a-6)}else t.fillStyle=r,se(t,-s,-a/2,s,a,Math.min(a*.32,s*.22)),t.fill(),t.fillStyle="rgba(255,255,255,.18)",se(t,-s*.74,-a/2+3,s*.42,a-6,3),t.fill(),t.fillStyle="rgba(15,25,40,.65)",t.fillRect(-s*.34,-a/2+2.5,Math.max(2,s*.1),a-5),t.fillRect(-s*.88,-a/2+3.5,Math.max(1.5,s*.06),a-7);t.fillStyle="#fff6c2",t.fillRect(-2.2,-a/2+2,2,3),t.fillRect(-2.2,a/2-5,2,3),t.restore();let m=e-i*s/2;t.font='700 13px -apple-system, "Segoe UI", Roboto, sans-serif',t.textAlign="center",t.textBaseline="middle",s>=16?(t.lineWidth=3,t.strokeStyle="rgba(0,0,0,.45)",t.strokeText(g,m,l+.5),t.fillStyle="#fff",t.fillText(g,m,l+.5)):(t.fillStyle=r,t.fillText(g,m,l-a/2-8))}function rt(){let t=c("#strasse"),{ctx:e,W:s,H:l}=st(t);if(s<10)return;let{A:i,B:r}=n,g=O().C,a=n.t,o=$(i,a),m=$(r,a),L=X(q(i,a)),w=X(q(r,a)),N=Math.min(o-i.L,m-r.L)-12,H=Math.max(o+L,m+w)+12,P=mt,W=Z((N+H)/2,o+L+12-P/2,o-i.L-12+P/2),D=s/P,j=W-P/2;_e={k:D,x0:j};let F=h=>(h-j)*D,A=26,y=Math.min(52,(l-A-10)/2),x=A+2*y,G=A+y/2,K=A+1.5*y,ne=y*.5,le=y*.62;e.fillStyle=C.gras,e.fillRect(0,0,s,l),e.fillStyle=C.gras2;for(let h=Math.floor(j/25)*25;h<j+P+25;h+=25)Math.round(h/25)%2===0&&e.fillRect(F(h),0,25*D,l);e.fillStyle=C.strasse,e.fillRect(0,A,s,x-A),e.fillStyle=C.markierung,e.fillRect(0,A+3,s,2),e.fillRect(0,x-5,s,2);for(let h=Math.floor(j/12)*12;h<j+P;h+=12)e.fillRect(F(h),A+y-1,4*D,2);let T=[10,20,25,50,100,200].find(h=>h*D>=64)||200;e.font='12px -apple-system, "Segoe UI", Roboto, sans-serif',e.textAlign="center",e.textBaseline="alphabetic";for(let h=Math.ceil(j/T)*T;h<=j+P;h+=T){let S=F(h);e.fillStyle="rgba(255,255,255,.9)",e.fillRect(S-1.5,A-9,3,7),e.fillStyle="rgba(0,0,0,.55)",e.fillRect(S-1.5,A-9,3,3),e.fillStyle=C.txt,e.fillText(`${E(h,0)} m`,S,A-12)}let z=K-be(u,a)*y,B=(h,S,U,Y,ge)=>{let Te=F(h),ce=S*D,me=y*.72;if(ce<1)return;e.save(),e.globalAlpha=.22,e.fillStyle=Y,e.fillRect(Te,U-me/2,ce,me),e.globalAlpha=.9,e.strokeStyle=Y,e.setLineDash([5,4]),e.lineWidth=1.5,e.strokeRect(Te+.5,U-me/2+.5,ce-1,me-1),e.setLineDash([]),e.globalAlpha=1,e.fillStyle="#fff",e.font='600 11.5px -apple-system, "Segoe UI", Roboto, sans-serif',e.textAlign="center",e.textBaseline="middle";let Pe=ge.find(ft=>e.measureText(ft).width+10<ce);Pe&&e.fillText(Pe,Te+ce/2,U),e.restore()};if(B(m,w,K,C.b,[`Sicherheitsabstand B: ${E(w,0)} m`,`${E(w,0)} m`]),B(o,L,z,C.a,[`Sicherheitsabstand A: ${E(L,0)} m`,`${E(L,0)} m`]),Le(e,F(m),r.L*D,K,1,C.b,"B",r.L>=7?le:ne,r.L>=7),F(m)<0||F(m-r.L)>s){let h=F(m-r.L)>s,S=h?`B ${E(m-o,0)} m voraus \u25B6`:`\u25C0 B ${E(o-m,0)} m dahinter`;e.font='600 12px -apple-system, "Segoe UI", Roboto, sans-serif';let U=e.measureText(S).width,Y=h?s-U-30:6;e.fillStyle=C.b,se(e,Y,K-11,U+24,22,11),e.fill(),e.fillStyle="#fff",e.textAlign="left",e.textBaseline="middle",e.fillText(S,Y+12,K+.5)}if(g.an){let h=ae(g,a);if(F(h)<s+2&&F(h+g.L)>-2)Le(e,F(h),g.L*D,G,-1,C.c,"C",g.L>=7?le:ne,g.L>=7);else if(F(h)>=s){let S=`C in ${E(h-o,0)} m`;e.font='600 12px -apple-system, "Segoe UI", Roboto, sans-serif';let U=e.measureText(S).width;e.fillStyle=C.c,se(e,s-U-30,G-11,U+24,22,11),e.fill(),e.fillStyle="#fff",e.textAlign="left",e.textBaseline="middle",e.fillText(`\u25C0 ${S}`,s-U-22,G+.5)}}if(Le(e,F(o),i.L*D,z,1,C.a,"A",i.L>=7?le:ne,i.L>=7),u.tKollision!=null&&a>=u.tKollision-1e-6){let h=F(o);e.save(),e.fillStyle="rgba(200,30,30,.18)",e.fillRect(0,0,s,l),e.translate(h,G),e.fillStyle="#ffd23f",e.strokeStyle="#c81e1e",e.lineWidth=2,e.beginPath();for(let S=0;S<16;S++){let U=S%2?9:20,Y=S*Math.PI/8;e.lineTo(Math.cos(Y)*U,Math.sin(Y)*U)}e.closePath(),e.fill(),e.stroke(),e.restore(),e.font='800 18px -apple-system, "Segoe UI", Roboto, sans-serif',e.textAlign="center",e.textBaseline="middle",e.lineWidth=4,e.strokeStyle="rgba(255,255,255,.9)",e.strokeText("Kollision!",s/2,l-10),e.fillStyle="#c81e1e",e.fillText("Kollision!",s/2,l-10)}}function at(t){let e=Math.floor(Math.log10(t)),s=t/Math.pow(10,e);return(s<1.5?1:s<3?2:s<7?5:10)*Math.pow(10,e)}function Ge(t,e,s){e-t<1e-9&&(e=t+1);let l=at((e-t)/s);return{lo:Math.floor(t/l)*l,hi:Math.ceil(e/l)*l,step:l}}let f=t=>Math.round(t*10)/10;function Ee(){let t=c("#diagramm"),e=t.getBoundingClientRect(),s=e.width,l=e.height;if(s<60||l<60)return;t.setAttribute("viewBox",`0 0 ${s} ${l}`);let i={l:58,r:14,t:24,b:38},r=s-i.l-i.r,g=l-i.t-i.b,a=u.T,o=n.t,{A:m,B:L}=n,w=O().C,N=n.diagramm==="ort"||v(),H=J()&&u.tBeginn!=null,P=N?[{f:b=>$(L,b),k:"b"},{f:b=>$(m,b),k:"a"}]:[{f:b=>I(q(L,b)),k:"b"},{f:b=>I(q(m,b)),k:"a"}];w.an&&P.unshift(N?{f:b=>ae(w,b),k:"c"}:{f:()=>-I(w.v0),k:"c"});let W=1/0,D=-1/0;for(let b of P)for(let T=0;T<=300;T++){let z=b.f(T/300*a);z<W&&(W=z),z>D&&(D=z)}N?(W=Math.min(W,0),D+=(D-W)*.04):(W=Math.min(W,0),D=Math.max(D,0)+(D-W)*.06+.5);let j=Ge(0,a,Math.max(3,Math.floor(r/80))),F=Ge(W,D,Math.max(3,Math.floor(g/48))),A=b=>i.l+b/a*r,y=b=>i.t+(1-(b-F.lo)/(F.hi-F.lo))*g;R={l:i.l,pw:r,T:a};let x=`<defs><clipPath id="d-clip"><rect x="${i.l}" y="${i.t-2}" width="${r+2}" height="${g+4}"/></clipPath></defs>`;for(let b=0;b<=a+1e-9;b+=j.step){let T=Math.round(A(b))+.5;x+=`<line class="d-gitter" x1="${T}" y1="${i.t}" x2="${T}" y2="${i.t+g}"/>`,x+=`<text class="d-zahl" x="${T}" y="${i.t+g+16}" text-anchor="middle">${E(b,j.step<1?1:0)}</text>`}for(let b=F.lo;b<=F.hi+1e-9;b+=F.step){let T=Math.round(y(b))+.5;x+=`<line class="d-gitter" x1="${i.l}" y1="${T}" x2="${i.l+r}" y2="${T}"/>`,x+=`<text class="d-zahl" x="${i.l-8}" y="${T}" dy="0.35em" text-anchor="end">${E(b,F.step<1?1:0)}</text>`}x+=`<path class="d-achse" d="M${i.l} ${i.t}V${i.t+g}H${i.l+r}"/>`,F.lo<0&&F.hi>0&&(x+=`<line class="d-achse" x1="${i.l}" y1="${f(y(0))}" x2="${i.l+r}" y2="${f(y(0))}"/>`),x+=`<text class="d-titel" x="${s-i.r}" y="${l-4}" text-anchor="end">t in s</text>`,x+=`<text class="d-titel" x="6" y="14">${N?"x in m":`v in ${p()}`}</text>`,x+='<g clip-path="url(#d-clip)">';let G=u.tBeginn,K=u.tKollision!=null&&u.tEnde!=null&&u.tEnde>u.tKollision?null:u.tEnde;if(H){let b=A(G),T=A(K??a);if(x+=`<rect class="d-bereich" x="${f(b)}" y="${i.t}" width="${f(Math.max(0,T-b))}" height="${g}"/>`,!N&&K!=null){let z=`M${f(A(G))} ${f(y(0))}`;for(let h=0;h<=80;h++){let S=G+(K-G)*h/80;z+=`L${f(A(S))} ${f(y(I(q(m,S))))}`}x+=`<path class="d-flaeche" d="${z}L${f(A(K))} ${f(y(0))}Z"/>`;let B=(G+K)/2;A(K)-A(G)>130&&(x+=`<text class="d-weg-text" x="${f(A(B))}" y="${f((y(0)+y(I(q(m,B))))/2)}" text-anchor="middle" dy="0.35em">Fl\xE4che = \xDCberholweg</text>`)}}let ne=300;for(let b of P){let T="",z="";for(let B=0;B<=ne;B++){let h=B/ne*a;T+=`${B?"L":"M"}${f(A(h))} ${f(y(b.f(h)))}`}for(let B=0;B<=ne;B++){let h=B/ne*a,S=!1;if(h>=o&&(h=o,S=!0),z+=`${B?"L":"M"}${f(A(h))} ${f(y(b.f(h)))}`,S)break}x+=`<path class="d-kurve d-blass d-${b.k}" d="${T}"/><path class="d-kurve d-${b.k}" d="${z}"/>`}if(H){let b=(z,B,h)=>{let S=A(z),U=h.length*7.2+8,Y=S+U+6<i.l+r,ge=Y?S+4:S-U-4;return`<line class="d-marke d-${B}" x1="${f(S)}" y1="${i.t}" x2="${f(S)}" y2="${i.t+g}"/><rect class="d-schild" x="${f(ge)}" y="${i.t+3}" width="${f(U)}" height="17" rx="4"/><text class="d-marke-text d-t${B}" x="${f(ge+4)}" y="${i.t+16}">${h}</text>`},T=(z,B,h)=>`<circle class="d-ring d-${h}" cx="${f(z)}" cy="${f(B)}" r="5"/>`;if(x+=b(G,"beginn","Beginn"),N?x+=T(A(G),y($(m,G)),"beginn")+T(A(G),y($(L,G)),"beginn"):x+=T(A(G),y(I(q(m,G))),"beginn"),K!=null)if(x+=b(K,"ende","Ende"),N){x+=T(A(K),y($(m,K)),"ende")+T(A(K),y($(L,K)),"ende");let z=y($(m,G)),B=y($(m,K)),h=i.l+10;x+=`<path class="d-weg-hilfe" d="M${i.l} ${f(z)}H${f(A(G))}M${i.l} ${f(B)}H${f(A(K))}"/>`,x+=`<path class="d-weg" d="M${h} ${f(z)}V${f(B)}`,Math.abs(z-B)>18&&(x+=`M${h-4} ${f(z-7)}L${h} ${f(z)}L${h+4} ${f(z-7)}M${h-4} ${f(B+7)}L${h} ${f(B)}L${h+4} ${f(B+7)}`),x+='"/>',x+=`<text class="d-weg-text" x="${h+8}" y="${f((z+B)/2)}" dy="0.35em">\xDCberholweg ${E($(m,K)-$(m,G),0)} m</text>`}else x+=T(A(K),y(I(q(m,K))),"ende")}if(u.tKollision!=null&&o>=u.tKollision-1e-6&&N){let b=A(u.tKollision),T=y($(m,u.tKollision));x+=`<path class="d-kollision" d="M${f(b-7)} ${f(T-7)}L${f(b+7)} ${f(T+7)}M${f(b+7)} ${f(T-7)}L${f(b-7)} ${f(T+7)}"/>`,x+=`<text class="d-marke-text d-tende" x="${f(b-8)}" y="${f(T-10)}" text-anchor="end">Kollision</text>`}let le=f(A(o));x+=`<line class="d-jetzt" x1="${le}" y1="${i.t}" x2="${le}" y2="${i.t+g}"/>`;for(let b of P)x+=`<circle class="d-punkt d-p${b.k}" cx="${le}" cy="${f(y(b.f(o)))}" r="5.5"/>`;x+="</g>",t.innerHTML=x}function He(){let{A:t,B:e}=n,s=O().C,l=n.t;if(!c("#momentan").hidden){let g=(L,w,N,H,P)=>`<tr><td><i class="punkt ${w}" style="display:inline-block;vertical-align:0"></i> ${L}</td><td>${E(N,1)} m</td><td>${E(I(H),n.einheit==="kmh"?0:1)} ${p()}</td><td>${P}</td></tr>`,a="<thead><tr><th>Fahrzeug</th><th>Ort <i>x</i></th><th>Geschw. <i>v</i></th><th>Sicherheitsabst. <i>d</i></th></tr></thead><tbody>";a+=g("A","a",$(t,l),q(t,l),`${E(X(q(t,l)),0)} m`),a+=g("B","b",$(e,l),q(e,l),`${E(X(q(e,l)),0)} m`),s.an&&(a+=g("C","c",ae(s,l),-s.v0,"\u2013")),c("#momentan-tabelle").innerHTML=`${a}</tbody>`;let o=$(e,l)-e.L-$(t,l),m=$(t,l)-t.L-$(e,l);c("#luecke-text").innerHTML=o>=0?`Abstand Front A \u2192 Heck B: <b>${E(o,1)} m</b> (Sicherheitsabstand von A: ${E(X(q(t,l)),1)} m)`:m>=0?`Abstand Front B \u2192 Heck A: <b>${E(m,1)} m</b> (Sicherheitsabstand von B: ${E(X(q(e,l)),1)} m)`:"A und B fahren nebeneinander."}{let g=c("#status"),a="",o;u.tKollision!=null&&l>=u.tKollision-1e-6?(a="kollision",o="Kollision mit dem Gegenverkehr"):u.tBeginn==null?o="Kein \xDCberholvorgang":l<u.tBeginn?o="Vor dem \xDCberholvorgang":u.tEnde==null||l<u.tEnde?(a="laeuft",o="\xDCberholvorgang l\xE4uft"):(a="beendet",o="\xDCberholvorgang beendet"),g.className=`status ${a}`,c("#status-text").textContent=o}c("#t-anzeige").textContent=`t = ${E(l,1)} s`;let i=c("#zeit");i.value=String(Math.round(l/u.T*1e3)),Ce(i);let r=l>=u.T-1e-6;c("#start-zeichen").textContent=n.laeuft?"\u275A\u275A":"\u25B6",c("#start").setAttribute("aria-label",n.laeuft?"Pause":r?"Nochmal":"Start")}function Q(){rt(),Ee(),He()}let oe=null,ue=0;function qe(t){if(ue=0,!n.laeuft){oe=null;return}oe!=null&&(n.t+=Math.min(.1,(t-oe)/1e3)*n.tempo,n.t>=u.T&&(n.t=u.T,n.laeuft=!1)),oe=n.laeuft?t:null,Q(),n.laeuft&&(ue=requestAnimationFrame(qe))}function De(){!n.laeuft&&n.t>=u.T-1e-6&&(n.t=0),n.laeuft=!n.laeuft,oe=null,n.laeuft&&!ue&&(ue=requestAnimationFrame(qe)),Q()}let Ae=()=>{n.laeuft=!1},Ne=()=>{let t=s=>String(+(+s).toFixed(3)),e=new URLSearchParams;return e.set("u",n.einheit),e.set("r",n.regel==="zweiSekunden"?"2s":"tacho"),e.set("A",[n.A.x0,n.A.v0,n.A.a,n.A.L].map(t).join("_")),e.set("B",[n.B.x0,n.B.v0,n.B.a,n.B.L].map(t).join("_")),v()||e.set("C",[n.C.an?1:0,n.C.x0,n.C.v0,n.C.L].map(t).join("_")),n.vorhersage&&e.set("vorhersage","1"),e.set("modus",n.modus),e.toString()},ot=()=>{try{history.replaceState(null,"",`#${Ne()}`)}catch{}},ct=()=>{try{let t=location.hash.slice(1);if(!t)return!1;let e=new URLSearchParams(t),s=(o,m)=>{let L=e.get(o);if(L==null)return null;let w=L.split("_").map(N=>N.trim()===""?NaN:Number(N));return w.length===m&&w.every(Number.isFinite)?w:null},l=s("A",4),i=s("B",4);if(!l||!i)return!1;let r=e.get("modus");(r==="einfach"||r==="voll")&&(n.modus=r),(e.get("u")==="ms"||e.get("u")==="kmh")&&(n.einheit=e.get("u")),n.regel=e.get("r")==="2s"?"zweiSekunden":"tacho";let g=(o,m)=>{let L=Object.fromEntries(je[m].map(w=>[w.k,w]));return{x0:Z(o[0],L.x0.min,L.x0.max),v0:Z(o[1],0,200/3.6),a:Z(o[2],L.a.min,L.a.max),L:Z(o[3],3,20)}};n.A=g(l,"A"),n.B=g(i,"B");let a=s("C",4);return n.C=a?{an:a[0]===1,x0:Z(a[1],100,2500),v0:Z(a[2],0,200/3.6),L:Z(a[3],3,20)}:{...Se},v()&&(n.A.a=0,n.B.a=0,n.A.L=4.5,n.B.L=12,n.C.an=!1,n.regel="tacho"),n.vorhersage=e.get("vorhersage")==="1",n.beispiel=null,n.t=0,!0}catch{return!1}},dt=async()=>{let t=`${location.href.split("#")[0]}#${Ne()}`;if(navigator.share&&matchMedia("(pointer:coarse)").matches)try{await navigator.share({title:document.title,url:t});return}catch(e){if(e&&e.name==="AbortError")return}try{await navigator.clipboard.writeText(t),Me("<b>Link kopiert.</b> Er \xF6ffnet die Animation mit genau diesen Einstellungen.")}catch{Me(`Diesen Link kopieren:<input readonly value="${t.replace(/&/g,"&amp;").replace(/"/g,"&quot;")}">`,9e3);let e=c("#toast input");e&&e.addEventListener("focus",()=>e.select())}},ut=()=>{c("#schleier").hidden=!1,c("#gleichungen").hidden=!1,c("#app").inert=!0,c("#gleichungen").focus()},xe=()=>{c("#gleichungen").hidden||(c("#schleier").hidden=!0,c("#gleichungen").hidden=!0,c("#app").inert=!1,c("#gleichungen-knopf").focus())};c("#start").addEventListener("click",De),c("#zurueck").addEventListener("click",()=>{Ae(),n.t=0,Q()}),c("#zeit").addEventListener("input",t=>{Ae(),n.t=Number(t.target.value)/1e3*u.T,Q()}),c("#tempo").addEventListener("change",t=>{n.tempo=parseFloat(t.target.value)}),document.addEventListener("keydown",t=>{if(t.key==="Escape"){xe();return}t.code==="Space"&&!/INPUT|SELECT|BUTTON|TEXTAREA/.test(document.activeElement?.tagName??"")&&(t.preventDefault(),De())});{let t=c("#diagramm"),e=i=>{if(!R)return;let r=t.getBoundingClientRect();Ae(),n.t=Z((i.clientX-r.left-R.l)/R.pw*R.T,0,R.T),Q()},s=null,l=!1;t.addEventListener("pointerdown",i=>{if(i.pointerType==="mouse"){t.setPointerCapture(i.pointerId),l=!0,e(i);return}s={x:i.clientX,y:i.clientY},l=!1}),t.addEventListener("pointermove",i=>{if(i.pointerType==="mouse"){i.buttons&&l&&e(i);return}if(!s)return;let r=i.clientX-s.x,g=i.clientY-s.y;!l&&Math.abs(r)>8&&Math.abs(r)>Math.abs(g)&&(l=!0),l&&e(i)}),t.addEventListener("pointerup",i=>{i.pointerType!=="mouse"&&s&&!l&&Math.hypot(i.clientX-s.x,i.clientY-s.y)<10&&e(i),i.pointerType==="mouse"&&(l=!1),s=null,l=!1}),t.addEventListener("pointercancel",()=>{s=null,l=!1})}for(let t of _("#modus [data-modus]"))t.addEventListener("click",()=>tt(t.dataset.modus));c("#beispiele").addEventListener("click",t=>{let e=t.target.closest("[data-beispiel]");e&&ke(e.dataset.beispiel)});for(let t of _(".gruppe"))t.querySelector(".gruppe-knopf").addEventListener("click",()=>{n.offen=n.offen===t.dataset.gruppe?null:t.dataset.gruppe,de()});for(let t of["A","B"])c(`[data-mehr="${t}"]`).addEventListener("click",()=>{n.mehr[t]=!n.mehr[t],de()});c("#c-an").addEventListener("change",t=>{n.C.an=t.target.checked,n.beispiel=null,n.C.an&&(n.offen="C"),de(),te()});for(let t of _("#regel [data-regel]"))t.addEventListener("click",()=>{n.regel=t.dataset.regel,te()});for(let t of _("#einheit [data-einheit]"))t.addEventListener("click",()=>{n.einheit=t.dataset.einheit,te()});for(let t of _("#diagramm-wahl [data-diagramm]"))t.addEventListener("click",()=>{n.diagramm=t.dataset.diagramm,$e(),Ee()});c("#vorhersage").addEventListener("click",()=>{n.vorhersage=!n.vorhersage,te()}),c("#kennwerte").addEventListener("click",t=>{t.target.closest("#aufdecken")&&(n.aufgedeckt=!0,Ke(),$e(),Ee())}),c("#teilen").addEventListener("click",dt),c("#gleichungen-knopf").addEventListener("click",ut),c("#gleichungen-zu").addEventListener("click",xe),c("#schleier").addEventListener("click",xe),c("#momentan-knopf").addEventListener("click",()=>{let t=c("#momentan");t.hidden=!t.hidden,c("#momentan-knopf").setAttribute("aria-expanded",String(!t.hidden)),He()}),c("#seite-schalter").addEventListener("click",()=>{let t=!c("#seite").classList.contains("offen");c("#seite").classList.toggle("offen",t),c("#seite-schalter").setAttribute("aria-expanded",String(t))});{let t=document.documentElement,e=c("#vollbild");if(!(!!(t.requestFullscreen||t.webkitRequestFullscreen)&&!(navigator.standalone||matchMedia("(display-mode: standalone)").matches)))e.hidden=!0;else{let l=()=>document.fullscreenElement||document.webkitFullscreenElement;e.addEventListener("click",()=>{try{let r=l()?(document.exitFullscreen||document.webkitExitFullscreen).call(document):(t.requestFullscreen||t.webkitRequestFullscreen).call(t);r&&r.catch&&r.catch(()=>{})}catch{}});let i=()=>{e.setAttribute("aria-label",l()?"Vollbild beenden":"Vollbild"),e.title=e.getAttribute("aria-label")};document.addEventListener("fullscreenchange",i),document.addEventListener("webkitfullscreenchange",i)}}let he=0;new ResizeObserver(()=>{cancelAnimationFrame(he),he=requestAnimationFrame(Q)}).observe(document.body);for(let t of["#strasse","#diagramm"])new ResizeObserver(()=>{cancelAnimationFrame(he),he=requestAnimationFrame(Q)}).observe(c(t));let fe=matchMedia("(prefers-color-scheme: dark)"),Ue=()=>{we(),Q()};fe.addEventListener?fe.addEventListener("change",Ue):fe.addListener&&fe.addListener(Ue),we(),n.modus=new URLSearchParams(location.search).get("modus")==="einfach"?"einfach":"voll";let ht=ct();et(),Fe(),ht?te():ke("lkw"),window.ueberholvorgang={zustand:()=>JSON.parse(JSON.stringify(n)),ansicht:()=>({..._e}),modell:()=>({...u})}}Ye(Xe);})();
+
+</script>
+</body>
+</html>
