@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#eef1f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0d14" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Physik-Sims">
+<title>Physik-Simulationen</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<style>
+/* Sammlung – Seite im iPad-Glas-Stil (Spec 2026-11-25-sammlung-glas-design). Hell/Dunkel nur über prefers-color-scheme. */
+:root {
+  color-scheme: light dark;
+  /* hell */
+  --bg: #eef1f8; --txt: #111111; --mut: #5f6675; --mutsvg: #55607a; --akz: #007aff; --akzt: #ffffff;
+  --glas: rgba(255, 255, 255, .55); --glas2: rgba(255, 255, 255, .6); --rand: rgba(255, 255, 255, .85);
+  --schatten: 0 8px 32px rgba(31, 38, 135, .12); --glanz: rgba(255, 255, 255, .35);
+  --deckend: #f8f9fd; --deckend2: #ffffff; --schleier: rgba(0, 0, 0, .18); --segment-an: #ffffff;
+  --tapete:
+    radial-gradient(circle at 15% 20%, #ffd6e7 0, transparent 40%),
+    radial-gradient(circle at 85% 10%, #c7dcff 0, transparent 45%),
+    radial-gradient(circle at 70% 85%, #d4f5e9 0, transparent 45%),
+    radial-gradient(circle at 30% 90%, #e7dcff 0, transparent 40%);
+  --tch: rgba(175, 82, 222, .12); --tchl: rgba(175, 82, 222, .38); --tcht: #7b2fa6;
+  --artbg: rgba(95, 102, 117, .12); --neu: #15803d; --neubg: #dcfce7; --akt: #b45309; --aktbg: #fef3c7; --fehler: #b42318; --fehlerbg: #fde8e7;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b0d14; --txt: #f5f5f7; --mut: #a1a1aa; --mutsvg: #b4bccd; --akz: #0a84ff; --akzt: #ffffff;
+    --glas: rgba(30, 30, 40, .45); --glas2: rgba(255, 255, 255, .10); --rand: rgba(255, 255, 255, .14);
+    --schatten: 0 8px 32px rgba(0, 0, 0, .45); --glanz: rgba(255, 255, 255, .12);
+    --deckend: #1a1c28; --deckend2: #262938; --schleier: rgba(0, 0, 0, .4); --segment-an: #5b6078;
+    --tapete:
+      radial-gradient(circle at 15% 20%, #5b2a86 0, transparent 42%),
+      radial-gradient(circle at 85% 15%, #0f4c81 0, transparent 45%),
+      radial-gradient(circle at 70% 90%, #0b5d4b 0, transparent 45%),
+      radial-gradient(circle at 30% 85%, #3a1f5d 0, transparent 40%);
+    --tch: rgba(191, 90, 242, .16); --tchl: rgba(191, 90, 242, .42); --tcht: #dcb4ff;
+    --artbg: rgba(255, 255, 255, .10); --neu: #86efac; --neubg: #14361f; --akt: #fcd34d; --aktbg: #3a2c0b; --fehler: #ffb4ab; --fehlerbg: #3b1714;
+  }
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0; background-color: var(--bg); color: var(--txt);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 15px; line-height: 1.4; -webkit-font-smoothing: antialiased;
+}
+button, a, input { font: inherit; color: inherit; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--akz); outline-offset: 2px; }
+
+/* Feststehender Farbverlauf hinter allem (eigenes Element: background-attachment: fixed kann Safari auf dem iPad nicht) */
+.tapete { position: fixed; inset: 0; z-index: -1; background: var(--tapete); pointer-events: none; }
+
+/* ---------- Glas ---------- */
+.glas {
+  background: var(--glas); border: 1px solid var(--rand);
+  -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%);
+  box-shadow: var(--schatten), inset 0 1px 0 var(--glanz);
+}
+.glas2 {
+  background: var(--glas2); border: 1px solid var(--rand);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+}
+/* Ohne Unschärfe (ältere Geräte, „Transparenz reduzieren“ greift ohnehin) wären die Flächen zu durchsichtig: deckend. */
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .glas { background: var(--deckend); }
+  .glas2 { background: var(--deckend2); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glas { background: var(--deckend); }
+  .glas2 { background: var(--deckend2); }
+}
+
+.app {
+  display: flex; gap: 14px; min-height: 100vh;
+  padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 14px max(14px, env(safe-area-inset-left));
+}
+
+/* ---------- Seitenleiste ---------- */
+.seitenleiste {
+  width: 230px; flex: none; align-self: flex-start; position: sticky; top: 14px;
+  height: calc(100vh - 28px); overflow-y: auto; border-radius: 24px; padding: 18px 12px;
+  display: flex; flex-direction: column;
+}
+.logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 19px; padding: 0 8px 14px; letter-spacing: -.01em; }
+.logo-zeichen {
+  width: 32px; height: 32px; flex: none; border-radius: 9px; background: linear-gradient(135deg, #5ac8fa, #007aff);
+  display: flex; align-items: center; justify-content: center; color: #fff; font-size: 18px;
+}
+.suche { display: flex; align-items: center; gap: 6px; border-radius: 12px; padding: 0 10px; min-height: 46px; margin-bottom: 4px; }
+.lupe { font-size: 13px; opacity: .7; flex: none; }
+#suche {
+  flex: 1; min-width: 0; height: 44px; border: 0; background: transparent; outline: none; font-size: 16px;
+  -webkit-appearance: none; appearance: none;
+}
+#suche::placeholder { color: var(--mut); }
+.suche:focus-within { outline: 3px solid var(--akz); outline-offset: 1px; }
+.gruppe h2 { font-size: 12px; font-weight: 600; color: var(--mut); margin: 0; padding: 14px 10px 6px; }
+.gruppe .wahl { display: flex; flex-direction: column; gap: 2px; }
+.gruppe-lehrkraft { margin-top: auto; }
+.eintrag {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 10px;
+  border: 0; border-radius: 12px; background: transparent; text-align: left; text-decoration: none; cursor: pointer; font-size: 15px;
+}
+.eintrag .sym { width: 22px; flex: none; text-align: center; color: var(--akz); }
+.eintrag:hover { background: var(--glas2); }
+.eintrag[aria-pressed="true"] { background: var(--akz); color: var(--akzt); font-weight: 600; }
+.eintrag[aria-pressed="true"] .sym { color: var(--akzt); }
+
+/* ---------- Hauptbereich ---------- */
+main { flex: 1; min-width: 0; padding: 8px 6px; display: flex; flex-direction: column; gap: 16px; }
+.seitentitel { margin: 4px 4px 2px; font-size: 32px; font-weight: 700; letter-spacing: -.02em; }
+#karten { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+
+.karte { border-radius: 24px; min-width: 0; transition: transform .14s ease-out, box-shadow .14s ease-out; }
+/* Kurzes Antippen: Karte gibt leicht nach (nur ohne „Bewegung reduzieren“) */
+@media (prefers-reduced-motion: no-preference) {
+  .karte:active { transform: scale(.98); box-shadow: 0 4px 16px rgba(0, 0, 0, .12), inset 0 1px 0 var(--glanz); }
+}
+.karte-flaeche {
+  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 44px; padding: 12px; margin: 0;
+  border: 0; border-radius: inherit; background: transparent; text-align: left; text-decoration: none; cursor: pointer;
+}
+.karte .kachel { display: block; width: 150px; flex: none; border-radius: 16px; overflow: hidden; background: var(--glas2); }
+/* Kachel-Verlauf durchsichtig: das Glas darunter ist der Grund (sonst Nähte, s. ERKENNTNISSE) */
+.kachel svg, .mini svg { display: block; width: 100%; height: auto; --mut: var(--mutsvg); --art1: transparent; --art2: transparent; }
+.info { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; color: var(--mut); font-weight: 500; margin: 0; }
+.tt { display: block; font-size: 17px; font-weight: 600; margin: 2px 0 10px; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.karte-hinweis {
+  align-self: flex-start; display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border-radius: 999px;
+  background: var(--glas2); border: 1px solid var(--rand); color: var(--akz); font-weight: 600; font-size: 14px;
+}
+.pfeil { flex: none; align-self: center; margin-left: auto; padding: 0 4px 0 2px; font-size: 30px; line-height: 1; font-weight: 300; color: var(--mut); opacity: .7; }
+.marke { font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; letter-spacing: .02em; }
+.marke-neu { color: var(--neu); background: var(--neubg); }
+.marke-aktualisiert { color: var(--akt); background: var(--aktbg); }
+/* Art des Versuchs („3D-Simulation“ / „Animation“): neutral, damit Neu/Aktualisiert auffällig bleiben */
+.marke-art { color: var(--mut); background: var(--artbg); font-weight: 600; }
+
+.knopf {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 9px 16px;
+  border: 1px solid var(--rand); border-radius: 12px; background: var(--glas2); text-decoration: none; cursor: pointer;
+  font-size: 15px; line-height: 1.2;
+}
+.knopf.primaer { background: var(--akz); color: var(--akzt); border-color: transparent; font-weight: 600; }
+.knopf[aria-busy="true"] { opacity: .6; cursor: progress; }
+
+#leer-hinweis { border-radius: 24px; padding: 28px 20px; text-align: center; }
+#leer-hinweis p { margin: 0 0 12px; font-size: 17px; font-weight: 600; }
+.fuss { color: var(--mut); font-size: 13px; padding: 4px 4px 12px; }
+
+/* ---------- Glasblatt ---------- */
+#schleier { position: fixed; inset: 0; z-index: 20; background: var(--schleier); }
+#blatt {
+  position: fixed; z-index: 21; left: 50%; bottom: 14px; transform: translateX(-50%);
+  width: min(680px, calc(100vw - 28px)); max-height: calc(100vh - 28px); max-height: calc(100dvh - 28px);
+  overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  border-radius: 30px; padding: 10px 22px 22px; outline: none;
+  animation: blatt-hoch .22s ease-out;
+}
+@keyframes blatt-hoch { from { opacity: 0; translate: 0 24px; } }
+@media (prefers-reduced-motion: reduce) { #blatt { animation: none; } }
+.griff { width: 40px; height: 5px; border-radius: 3px; background: var(--mut); opacity: .5; margin: 0 auto 14px; }
+.blatt-kopf { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+.mini { width: 84px; flex: none; border-radius: 12px; overflow: hidden; background: var(--glas2); }
+.blatt-titelblock { flex: 1; min-width: 0; }
+#blatt .kurztext { margin: -4px 0 14px; color: var(--mut); font-size: 14px; }
+#blatt-titel { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.zu {
+  flex: none; align-self: flex-start; width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center;
+  justify-content: center; font-size: 15px; color: var(--mut); cursor: pointer; padding: 0;
+}
+.segment { display: inline-flex; border-radius: 12px; padding: 3px; margin: 0 0 14px; }
+.segment-knopf {
+  min-width: 72px; min-height: 44px; padding: 0 18px; border: 0; border-radius: 9px; background: transparent;
+  font-size: 15px; cursor: pointer;
+}
+.segment-knopf[aria-pressed="true"] { background: var(--segment-an); box-shadow: 0 1px 4px rgba(0, 0, 0, .15); font-weight: 600; }
+
+.aktionen, .lehrer-knoepfe { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px; }
+.aktion {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 88px; padding: 8px;
+  border-radius: 20px; text-align: center; text-decoration: none; cursor: pointer; font-size: 13px; font-weight: 500; line-height: 1.2;
+}
+.aktion { min-width: 0; }
+.aktion .txt { max-width: 100%; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }
+.aktion .sym { font-size: 24px; line-height: 1; color: var(--akz); }
+.aktion .sym svg { display: block; width: 24px; height: 24px; }
+.aktion.haupt { background: var(--akz); color: var(--akzt); border: 1px solid transparent; }
+.aktion.haupt .sym { color: var(--akzt); }
+.aktion:active { filter: brightness(.95); }
+.aktion[aria-busy="true"] { opacity: .6; cursor: progress; }
+
+/* Lehrerreihe: abgesetzt, violetter Ton */
+.lehrerspalte { margin-top: 16px; padding: 12px; border-radius: 22px; background: var(--tch); border: 1px solid var(--tchl); }
+.lehrerspalte h3 { margin: 0 0 8px 6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--tcht); }
+.lehrer-knoepfe { gap: 8px; }
+.aktion.lehrer { position: relative; min-height: 64px; font-size: 12.5px; padding: 8px 6px; background: var(--glas2); border: 1px solid var(--tchl); color: var(--tcht); }
+.aktion.lehrer .sym { font-size: 20px; color: var(--tcht); }
+.aktion.lehrer.bereit { border: 2px solid var(--tcht); font-weight: 600; }
+.lehrer-marke { position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--akt); }
+.lehrer-marke.neu { background: var(--neu); }
+.karten-meldung { margin: 10px 0 0; padding: 8px 10px; border-radius: 10px; background: var(--fehlerbg); color: var(--fehler); font-size: 14px; }
+.karten-meldung.info { background: var(--deckend2); color: var(--txt); }
+
+/* ---------- Anmeldung ---------- */
+#anmelde-dialog {
+  border-radius: 22px; color: var(--txt); padding: 22px; width: min(420px, calc(100vw - 32px));
+}
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) { #anmelde-dialog { background: var(--deckend); } }
+#anmelde-dialog::backdrop { background: rgba(5, 8, 15, .4); }
+#anmelde-dialog h2 { margin: 0 0 12px; font-size: 19px; }
+#anmelde-dialog label { display: block; margin-bottom: 12px; }
+#passwort {
+  display: block; width: 100%; margin-top: 4px; min-height: 44px; padding: 8px 12px; border-radius: 12px;
+  border: 1px solid var(--rand); background: var(--deckend2); color: var(--txt); font-size: 16px;
+}
+.haken { display: flex !important; align-items: center; gap: 10px; min-height: 44px; }
+.haken input { width: 22px; height: 22px; margin: 0; accent-color: var(--akz); }
+#anmelde-meldung { min-height: 1.4em; margin: 0 0 12px; color: var(--fehler); }
+#anmelde-meldung.info { color: var(--mut); }
+#anmelde-meldung code { font-size: 14px; }
+.dialog-knoepfe { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ---------- QR-Ebene (schwarz auf weiß, über allem) ---------- */
+#qr-ebene {
+  position: fixed; inset: 0; z-index: 30; background: var(--bg); overflow: auto;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; cursor: pointer;
+}
+.qr-code {
+  width: min(80vw, 80vh); height: min(80vw, 80vh); background: #fff; color: #000; padding: 6%;
+  border-radius: 8px; flex: none;
+}
+.qr-code svg { display: block; width: 100%; height: 100%; }
+#qr-titel { margin: 12px 0 2px; font-size: 22px; font-weight: 700; text-align: center; }
+.qr-adresse { margin: 0; color: var(--mut); text-align: center; word-break: break-all; }
+.qr-hinweis { margin: 6px 0 0; color: var(--mut); font-size: 13px; }
+
+/* ---------- Schmal: Glasleiste oben, Blatt volle Breite ---------- */
+@media (max-width: 900px) {
+  .app { flex-direction: column; gap: 12px; padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left)); }
+  .seitenleiste {
+    position: sticky; top: 8px; z-index: 5; width: auto; height: auto; overflow: visible; align-self: stretch;
+    border-radius: 22px; padding: 8px 10px;
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "logo suche lehrkraft" "kurse kurse kurse";
+    gap: 6px 10px; align-items: center;
+  }
+  .logo { grid-area: logo; padding: 0 2px; font-size: 17px; }
+  .suche { grid-area: suche; margin: 0; }
+  .gruppe-kurse { grid-area: kurse; min-width: 0; }
+  .gruppe-lehrkraft { grid-area: lehrkraft; margin: 0; }
+  .gruppe h2, .gruppe-werkzeuge { display: none; }
+  .gruppe-kurse .wahl {
+    flex-direction: row; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding: 2px;
+  }
+  .gruppe-kurse .wahl::-webkit-scrollbar { display: none; }
+  .gruppe-kurse .eintrag {
+    width: auto; flex: none; white-space: nowrap; border-radius: 999px; padding: 8px 14px;
+    background: var(--glas2); border: 1px solid var(--rand);
+  }
+  .gruppe-kurse .eintrag[aria-pressed="true"] { background: var(--akz); border-color: transparent; }
+  .gruppe-kurse .sym { display: none; }
+  .gruppe-lehrkraft .eintrag { width: auto; padding: 8px 12px; }
+  main { padding: 4px 2px; }
+  .seitentitel { font-size: 28px; }
+  #blatt {
+    left: 0; right: 0; bottom: 0; transform: none; width: auto; max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px);
+    border-radius: 28px 28px 0 0; border-bottom: 0;
+    padding: 10px max(18px, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  }
+}
+@media (max-width: 700px) {
+  #karten { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .nur-breit, .logo-text { display: none; }
+  .logo { gap: 0; }
+  .gruppe-lehrkraft .eintrag { min-width: 44px; justify-content: center; padding: 8px 10px; gap: 4px; }
+  .gruppe-lehrkraft .sym { width: auto; }
+  .karte .kachel { width: 120px; }
+  .mini { width: 64px; }
+  #blatt-titel { font-size: 19px; }
+}
+
+</style>
+</head>
+<body>
+<div class="tapete" aria-hidden="true"></div>
+<div class="app">
+<nav id="filter" class="seitenleiste glas" aria-label="Kurse und Suche">
+<div class="logo"><span class="logo-zeichen" aria-hidden="true">⚛</span><span class="logo-text">Physik</span></div>
+<label class="suche glas2"><span class="lupe" aria-hidden="true">🔍</span><input type="search" id="suche" placeholder="Suchen" aria-label="Titel oder Thema suchen" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></label>
+<div class="gruppe gruppe-kurse" role="group" aria-labelledby="kurse-titel">
+<h2 id="kurse-titel">Kurse</h2>
+<div class="wahl">
+<button type="button" class="eintrag" data-kurs="alle" aria-pressed="true"><span class="sym" aria-hidden="true">◎</span><span>Alle</span></button>
+<button type="button" class="eintrag" data-kurs="Ph 9" data-jahrgang="Ph 9" data-stufe="" aria-pressed="false"><span class="sym" aria-hidden="true">⑨</span><span>Ph 9</span></button>
+<button type="button" class="eintrag" data-kurs="Ph 10" data-jahrgang="Ph 10" data-stufe="" aria-pressed="false"><span class="sym" aria-hidden="true">⑩</span><span>Ph 10</span></button>
+<button type="button" class="eintrag" data-kurs="Ph 12 eA" data-jahrgang="Ph 12" data-stufe="eA" aria-pressed="false"><span class="sym" aria-hidden="true">⑫</span><span>Ph 12 eA</span></button>
+<button type="button" class="eintrag" data-kurs="Ph 12 gA" data-jahrgang="Ph 12" data-stufe="gA" aria-pressed="false"><span class="sym" aria-hidden="true">⑫</span><span>Ph 12 gA</span></button>
+<button type="button" class="eintrag" data-kurs="Ph 13 eA" data-jahrgang="Ph 13" data-stufe="eA" aria-pressed="false"><span class="sym" aria-hidden="true">⑬</span><span>Ph 13 eA</span></button>
+<button type="button" class="eintrag" data-kurs="Ph 13 gA" data-jahrgang="Ph 13" data-stufe="gA" aria-pressed="false"><span class="sym" aria-hidden="true">⑬</span><span>Ph 13 gA</span></button>
+</div>
+</div>
+<div class="gruppe gruppe-werkzeuge">
+<h2>Werkzeuge</h2>
+<div class="wahl">
+<a class="eintrag" href="https://betzkilian-dot.github.io/stroboskop/" target="_blank" rel="noopener"><span class="sym" aria-hidden="true">◐</span><span>Stroboskop-App ↗</span></a>
+</div>
+</div>
+<div class="gruppe gruppe-lehrkraft">
+<h2>Lehrkraft</h2>
+<div class="wahl">
+<button type="button" class="eintrag" id="anmelden" aria-label="Anmelden (Lehrkraft)" title="Anmelden (Lehrkraft)"><span class="sym" aria-hidden="true">🔒</span><span class="nur-breit">Anmelden</span></button>
+<button type="button" class="eintrag an" id="abmelden" aria-label="Angemeldet – Abmelden" title="Angemeldet – Abmelden" hidden><span class="sym" aria-hidden="true">✓</span><span>Abmelden</span></button>
+</div>
+</div>
+</nav>
+<main>
+<h1 class="seitentitel">Simulationen</h1>
+<div id="karten">
+<article class="karte glas" data-id="rc-kreis">
+<button type="button" class="karte-flaeche" data-oeffnen="rc-kreis" aria-haspopup="dialog" aria-labelledby="titel-rc-kreis" aria-describedby="meta-rc-kreis">
+<span class="kachel" aria-hidden="true"><svg id="kachel-rc-kreis" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 130" role="img" aria-label="RC-Kreis am Oszilloskop">
+<defs>
+<linearGradient id="rc-kreis-stahl" x2="0" y2="1"><stop stop-color="#f8fcff"/><stop offset="1" stop-color="#98aec4"/></linearGradient>
+<linearGradient id="rc-kreis-schiefer" x2=".2" y2="1"><stop stop-color="#4f6880"/><stop offset="1" stop-color="#1b3047"/></linearGradient>
+<radialGradient id="rc-kreis-glas" cx=".35" cy=".2" r=".85"><stop stop-color="#335970"/><stop offset=".65" stop-color="#132f47"/><stop offset="1" stop-color="#081b31"/></radialGradient>
+</defs>
+<rect width="200" height="130" fill="var(--art1, #17253b)"/>
+<ellipse cx="101" cy="116" rx="76" ry="6" fill="#152947" opacity=".16"/>
+<rect x="22" y="21" width="156" height="95" rx="13" fill="url(#rc-kreis-schiefer)"/>
+<rect x="21" y="15" width="158" height="94" rx="12" fill="url(#rc-kreis-stahl)" stroke="#586f85" stroke-width="1.5"/>
+<rect x="28" y="23" width="107" height="78" rx="10" fill="#597287"/>
+<rect x="30" y="25" width="103" height="74" rx="9" fill="url(#rc-kreis-glas)" stroke="#122a41" stroke-width="3"/>
+<path stroke="#bce8f4" opacity=".17" d="M37 32H127M37 52H127M37 62H127M37 72H127M37 82H127M37 92H127M46 32V92M55 32V92M64 32V92M73 32V92M82 32V92M91 32V92M100 32V92M109 32V92M118 32V92"/>
+<path stroke="#accada" opacity=".58" stroke-width="1.1" d="M36 42H128M36 77H128"/>
+<g fill="none" stroke-linejoin="round" stroke-linecap="round">
+<path d="M37 42.07L37.5 42.71L38 43.31L38.5 43.87L39 44.39L39.5 44.88L40 45.34L40.5 45.77L41 46.17L41.5 46.55L42 46.9L42.5 47.23L43 47.54L43.5 47.82L44 48.09L44.5 48.35L45 48.58L45.5 48.8L46 49.01L46.5 49.2L47 49.38L47.5 49.55L48 49.71L48.5 49.86L49 49.99L49.5 50.12L50 50.24L50.5 50.36L51 50.46L51.5 50.56L52 50.66L52.5 50.74L53 50.82L53.5 50.9L54 50.97L54.5 51.04L55 51.1L55.5 51.16L56 51.21L56.5 51.26L57 51.31L57.5 51.35L58 51.4L58.5 51.43L59 51.47L59.5 51.51L60 51.54L60.5 51.57L61 51.6L61.5 51.62L62 51.65L62.5 51.67L63 51.69L63.5 51.71L64 51.73L64.5 51.75L65 51.76L65.5 51.78L66 51.79L66.5 51.81L67 51.82L67.5 51.83L68 51.84L68.5 51.85L69 51.86L69.5 51.87L70 51.88L70.5 51.89L71 51.89L71.5 51.9L72 51.91L72.5 51.91L73 51.92L73.5 51.92L74 51.93L74.5 51.93L74.5 51.93L74.9 51.42L75.4 50.81L75.9 50.24L76.4 49.71L76.9 49.21L77.4 48.75L77.9 48.31L78.4 47.91L78.9 47.52L79.4 47.17L79.9 46.83L80.4 46.52L80.9 46.23L81.4 45.96L81.9 45.7L82.4 45.46L82.9 45.24L83.4 45.03L83.9 44.84L84.4 44.65L84.9 44.48L85.4 44.32L85.9 44.17L86.4 44.03L86.9 43.9L87.4 43.78L87.9 43.66L88.4 43.56L88.9 43.46L89.4 43.36L89.9 43.27L90.4 43.19L90.9 43.12L91.4 43.04L91.9 42.98L92.4 42.91L92.9 42.85L93.4 42.8L93.9 42.75L94.4 42.7L94.9 42.65L95.4 42.61L95.9 42.57L96.4 42.54L96.9 42.5L97.4 42.47L97.9 42.44L98.4 42.41L98.9 42.38L99.4 42.36L99.9 42.34L100.4 42.31L100.9 42.29L101.4 42.28L101.9 42.26L102.4 42.24L102.9 42.23L103.4 42.21L103.9 42.2L104.4 42.18L104.9 42.17L105.4 42.16L105.9 42.15L106.4 42.14L106.9 42.13L107.4 42.12L107.9 42.12L108.4 42.11L108.9 42.1L109.4 42.09L109.9 42.09L110.4 42.08L110.9 42.08L111.4 42.07L111.9 42.07L112 42.07L112 42.07L112.3 42.46L112.8 43.07L113.3 43.65L113.8 44.19L114.3 44.69L114.8 45.16L115.3 45.6L115.8 46.02L116.3 46.4L116.8 46.76L117.3 47.1L117.8 47.42L118.3 47.71L118.8 47.99L119.3 48.25L119.8 48.49L120.3 48.72L120.8 48.93L121.3 49.13L121.8 49.31L122.3 49.48L122.8 49.65L123.3 49.8L123.8 49.94L124.3 50.07L124.8 50.2L125.3 50.31L125.8 50.42L126.3 50.52L126.8 50.62L127 50.66" stroke="#7dedd4" stroke-width="2.65"/>
+<path d="M37 67.07L37.5 67.71L38 68.31L38.5 68.87L39 69.39L39.5 69.88L40 70.34L40.5 70.77L41 71.17L41.5 71.55L42 71.9L42.5 72.23L43 72.54L43.5 72.82L44 73.09L44.5 73.35L45 73.58L45.5 73.8L46 74.01L46.5 74.2L47 74.38L47.5 74.55L48 74.71L48.5 74.86L49 74.99L49.5 75.12L50 75.24L50.5 75.36L51 75.46L51.5 75.56L52 75.66L52.5 75.74L53 75.82L53.5 75.9L54 75.97L54.5 76.04L55 76.1L55.5 76.16L56 76.21L56.5 76.26L57 76.31L57.5 76.35L58 76.4L58.5 76.43L59 76.47L59.5 76.51L60 76.54L60.5 76.57L61 76.6L61.5 76.62L62 76.65L62.5 76.67L63 76.69L63.5 76.71L64 76.73L64.5 76.75L65 76.76L65.5 76.78L66 76.79L66.5 76.81L67 76.82L67.5 76.83L68 76.84L68.5 76.85L69 76.86L69.5 76.87L70 76.88L70.5 76.89L71 76.89L71.5 76.9L72 76.91L72.5 76.91L73 76.92L73.5 76.92L74 76.93L74.5 76.93L74.5 86.93L74.9 86.42L75.4 85.81L75.9 85.24L76.4 84.71L76.9 84.21L77.4 83.75L77.9 83.31L78.4 82.91L78.9 82.52L79.4 82.17L79.9 81.83L80.4 81.52L80.9 81.23L81.4 80.96L81.9 80.7L82.4 80.46L82.9 80.24L83.4 80.03L83.9 79.84L84.4 79.65L84.9 79.48L85.4 79.32L85.9 79.17L86.4 79.03L86.9 78.9L87.4 78.78L87.9 78.66L88.4 78.56L88.9 78.46L89.4 78.36L89.9 78.27L90.4 78.19L90.9 78.12L91.4 78.04L91.9 77.98L92.4 77.91L92.9 77.85L93.4 77.8L93.9 77.75L94.4 77.7L94.9 77.65L95.4 77.61L95.9 77.57L96.4 77.54L96.9 77.5L97.4 77.47L97.9 77.44L98.4 77.41L98.9 77.38L99.4 77.36L99.9 77.34L100.4 77.31L100.9 77.29L101.4 77.28L101.9 77.26L102.4 77.24L102.9 77.23L103.4 77.21L103.9 77.2L104.4 77.18L104.9 77.17L105.4 77.16L105.9 77.15L106.4 77.14L106.9 77.13L107.4 77.12L107.9 77.12L108.4 77.11L108.9 77.1L109.4 77.09L109.9 77.09L110.4 77.08L110.9 77.08L111.4 77.07L111.9 77.07L112 77.07L112 67.07L112.3 67.46L112.8 68.07L113.3 68.65L113.8 69.19L114.3 69.69L114.8 70.16L115.3 70.6L115.8 71.02L116.3 71.4L116.8 71.76L117.3 72.1L117.8 72.42L118.3 72.71L118.8 72.99L119.3 73.25L119.8 73.49L120.3 73.72L120.8 73.93L121.3 74.13L121.8 74.31L122.3 74.48L122.8 74.65L123.3 74.8L123.8 74.94L124.3 75.07L124.8 75.2L125.3 75.31L125.8 75.42L126.3 75.52L126.8 75.62L127 75.66" stroke="#ffc775" stroke-width="2.65"/>
+</g>
+<g stroke="#324960" stroke-width="2.8" fill="none"><path d="M141 31H152M152 25V37M159 25V37M159 31H170"/><path d="M141 45H147M163 45H170"/><rect x="147" y="41" width="16" height="8"/></g>
+<circle cx="155.5" cy="70" r="13" fill="#8299af"/><circle cx="155.5" cy="68" r="12" fill="url(#rc-kreis-schiefer)"/><path d="M158 64L162 60" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="147" cy="94" r="5" fill="#168879" stroke="#30455b" stroke-width="2"/><circle cx="164" cy="94" r="5" fill="#f3a133" stroke="#30455b" stroke-width="2"/>
+</svg></span>
+<span class="info"><span class="meta" id="meta-rc-kreis"><span>Ph 12 · Kondensator und Zeitkonstante</span> <span class="marke marke-art">3D-Simulation</span> <span class="marke marke-neu">Neu</span></span>
+<span class="tt" id="titel-rc-kreis">RC-Kreis</span></span>
+<span class="pfeil" aria-hidden="true">›</span>
+</button>
+</article>
+<article class="karte glas" data-id="elektronenablenkroehre">
+<button type="button" class="karte-flaeche" data-oeffnen="elektronenablenkroehre" aria-haspopup="dialog" aria-labelledby="titel-elektronenablenkroehre" aria-describedby="meta-elektronenablenkroehre">
+<span class="kachel" aria-hidden="true"><svg id="kachel-elektronenablenkroehre" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 130" role="img" aria-label="Elektronenablenkröhre mit Ablenkung zur positiven oberen Platte">
+<defs>
+<radialGradient id="ab-glas" cx=".5" cy=".48" r=".55"><stop stop-color="#08182d"/><stop offset=".68" stop-color="#133553"/><stop offset=".88" stop-color="#2f5875"/><stop offset="1" stop-color="#c3e3ed"/></radialGradient>
+<linearGradient id="ab-hals" x2="0" y2="1"><stop stop-color="#54738d"/><stop offset=".2" stop-color="#a1c3d6"/><stop offset=".43" stop-color="#45617a"/><stop offset=".85" stop-color="#18293f"/><stop offset="1" stop-color="#6f859c"/></linearGradient>
+<linearGradient id="ab-fassung" x2="0" y2="1"><stop stop-color="#16283c"/><stop offset=".22" stop-color="#556b83"/><stop offset=".58" stop-color="#24374f"/><stop offset="1" stop-color="#0b182a"/></linearGradient>
+</defs>
+<circle cx="134" cy="65" r="54.6" fill="url(#ab-glas)" stroke="#7699b4" stroke-width="1.8"/>
+<path d="M92 44Q104 15 139 16Q112 20 92 44M149 111Q170 104 181 82Q175 104 149 111" fill="#def8ff"/>
+<path d="M26 49H83Q78 65 83 81H26Z" fill="url(#ab-hals)" stroke="#6286a2"/>
+<rect x="10" y="43" width="36" height="44" rx="6" fill="url(#ab-fassung)" stroke="#152336"/>
+<path d="M18 45V85M39 45V85" stroke="#90a5ba" stroke-width="2" opacity=".55"/>
+<path d="M46 57H66L75 61H94V69H75L66 73H46" fill="url(#ab-fassung)"/>
+<path d="M51 65H62" stroke="#ffb356" stroke-width="4" stroke-linecap="round"/>
+<path d="M68 57V73M74 58V72M90 59V71" stroke="#bbc9d3" stroke-width="3"/>
+<path d="M97.49 40V90M105.6 40V90M113.72 40V90M121.83 40V90M129.94 40V90M138.06 40V90M146.17 40V90M154.28 40V90M162.4 40V90M170.51 40V90M97 90.2H171M97 81.8H171M97 73.4H171M97 65H171M97 56.6H171M97 48.2H171M97 39.8H171" stroke="#9ed7fc" opacity=".28" stroke-width=".92"/>
+<rect x="95" y="37.32" width="78" height="5" rx="2" fill="#ff6155"/><rect x="95" y="87.68" width="78" height="5" rx="2" fill="#5189ff"/>
+<g fill="none" stroke-linecap="round"><path d="M97.49 65L98.71 65L99.92 64.98L101.14 64.96L102.36 64.92L103.57 64.88L104.79 64.82L106.01 64.76L107.22 64.69L108.44 64.6L109.66 64.51L110.88 64.41L112.09 64.29L113.31 64.17L114.53 64.04L115.74 63.9L116.96 63.75L118.18 63.58L119.4 63.41L120.61 63.23L121.83 63.04L123.05 62.84L124.26 62.63L125.48 62.41L126.7 62.18L127.91 61.94L129.13 61.69L130.35 61.43L131.57 61.16L132.78 60.88L134 60.59L135.22 60.29L136.43 59.98L137.65 59.66L138.87 59.34L140.09 59L141.3 58.65L142.52 58.29L143.74 57.92L144.95 57.55L146.17 57.16L147.39 56.76L148.6 56.36L149.82 55.94L151.04 55.51L152.26 55.08L153.47 54.63L154.69 54.18L155.91 53.71L157.12 53.24L158.34 52.75L159.56 52.26L160.78 51.75L161.99 51.24L163.21 50.71L164.43 50.18L165.64 49.63L166.86 49.08L168.08 48.52L169.29 47.94L170.51 47.36" stroke="#29b6f6" opacity=".34" stroke-width="8"/><path d="M97.49 65L98.71 65L99.92 64.98L101.14 64.96L102.36 64.92L103.57 64.88L104.79 64.82L106.01 64.76L107.22 64.69L108.44 64.6L109.66 64.51L110.88 64.41L112.09 64.29L113.31 64.17L114.53 64.04L115.74 63.9L116.96 63.75L118.18 63.58L119.4 63.41L120.61 63.23L121.83 63.04L123.05 62.84L124.26 62.63L125.48 62.41L126.7 62.18L127.91 61.94L129.13 61.69L130.35 61.43L131.57 61.16L132.78 60.88L134 60.59L135.22 60.29L136.43 59.98L137.65 59.66L138.87 59.34L140.09 59L141.3 58.65L142.52 58.29L143.74 57.92L144.95 57.55L146.17 57.16L147.39 56.76L148.6 56.36L149.82 55.94L151.04 55.51L152.26 55.08L153.47 54.63L154.69 54.18L155.91 53.71L157.12 53.24L158.34 52.75L159.56 52.26L160.78 51.75L161.99 51.24L163.21 50.71L164.43 50.18L165.64 49.63L166.86 49.08L168.08 48.52L169.29 47.94L170.51 47.36" stroke="#42ceff" stroke-width="3.4"/></g>
+</svg></span>
+<span class="info"><span class="meta" id="meta-elektronenablenkroehre"><span>Ph 12 · Elektrisches Feld</span> <span class="marke marke-art">3D-Simulation</span> <span class="marke marke-neu">Neu</span></span>
+<span class="tt" id="titel-elektronenablenkroehre">Elektronenablenkröhre</span></span>
+<span class="pfeil" aria-hidden="true">›</span>
+</button>
+</article>
+<article class="karte glas" data-id="fadenstrahlrohr">
+<button type="button" class="karte-flaeche" data-oeffnen="fadenstrahlrohr" aria-haspopup="dialog" aria-labelledby="titel-fadenstrahlrohr" aria-describedby="meta-fadenstrahlrohr">
+<span class="kachel" aria-hidden="true"><svg id="kachel-fadenstrahlrohr" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 130" role="img" aria-label="Fadenstrahlrohr mit Helmholtzspulen und Sockel, 0 Grad zur Spulenachse">
+<defs>
+<linearGradient id="ft-cu" x2="0" y2="1"><stop stop-color="#773112"/><stop offset=".24" stop-color="#df7235"/><stop offset=".4" stop-color="#ffce88"/><stop offset=".57" stop-color="#e78b48"/><stop offset=".8" stop-color="#8f3818"/></linearGradient>
+<radialGradient id="ft-bg"><stop stop-color="#395978"/><stop offset="1" stop-color="#0b1629"/></radialGradient>
+<radialGradient id="ft-glass"><stop stop-color="#081626"/><stop offset=".72" stop-color="#092237"/><stop offset=".92" stop-color="#1b4358"/><stop offset="1" stop-color="#50758b"/></radialGradient>
+<linearGradient id="ft-metal"><stop stop-color="#354451"/><stop offset=".34" stop-color="#dbe4e9"/><stop offset=".68" stop-color="#748498"/><stop offset="1" stop-color="#23384d"/></linearGradient>
+</defs>
+
+<ellipse cx="100" cy="122" rx="49" ry="3.5" fill="#728399" opacity=".22"/>
+<g fill="none">
+<ellipse cx="100" cy="56" rx="45" ry="45" stroke="#654532" stroke-width="9.5"/>
+<ellipse cx="100" cy="56" rx="45" ry="45" stroke="#fff1d2" stroke-width="8.2"/>
+<ellipse cx="100" cy="56" rx="45" ry="45" stroke="url(#ft-cu)" stroke-width="5.6"/>
+<ellipse cx="100" cy="56" rx="45" ry="45" stroke="#833f16" stroke-width="5" stroke-dasharray=".45 2.4" opacity=".45"/></g>
+<circle cx="100" cy="56" r="24" fill="url(#ft-glass)" stroke="#92bbce" stroke-width="1.3"/>
+<path d="M80 49 Q85 34 101 35 Q88 38 80 49" fill="#e1f8ff"/>
+<g fill="none">
+<path d="M113.5 56L113.47 55.08L113.38 54.16L113.24 53.25L113.04 52.35L112.78 51.46L112.47 50.59L112.1 49.75L111.68 48.92L111.21 48.13L110.7 47.37L110.13 46.64L109.52 45.95L108.87 45.29L108.17 44.68L107.45 44.12L106.68 43.6L105.89 43.13L105.07 42.71L104.22 42.34L103.35 42.03L102.47 41.77L101.57 41.57L100.65 41.43L99.74 41.34L98.81 41.31L97.89 41.34L96.97 41.43L96.06 41.57L95.16 41.77L94.27 42.03L93.41 42.34L92.56 42.71L91.74 43.13L90.94 43.6L90.18 44.12L89.45 44.68L88.76 45.29L88.11 45.95L87.5 46.64L86.93 47.37L86.41 48.13L85.94 48.92L85.52 49.75L85.16 50.59L84.84 51.46L84.59 52.35L84.39 53.25L84.24 54.16L84.15 55.08L84.13 56L84.15 56.92L84.24 57.84L84.39 58.75L84.59 59.65L84.84 60.54L85.16 61.41L85.52 62.25L85.94 63.08L86.41 63.87L86.93 64.63L87.5 65.36L88.11 66.05L88.76 66.71L89.45 67.32L90.18 67.88L90.94 68.4L91.74 68.87L92.56 69.29L93.41 69.66L94.27 69.97L95.16 70.23L96.06 70.43L96.97 70.57L97.89 70.66L98.81 70.69L99.74 70.66L100.65 70.57L101.57 70.43L102.47 70.23L103.35 69.97L104.22 69.66L105.07 69.29L105.89 68.87L106.68 68.4L107.45 67.88L108.17 67.32L108.87 66.71L109.52 66.05L110.13 65.36L110.7 64.63L111.21 63.87L111.68 63.08L112.1 62.25L112.47 61.41L112.78 60.54L113.04 59.65L113.24 58.75L113.38 57.84L113.47 56.92L113.5 56" stroke="#27ffa1" stroke-width="7" opacity=".14"/>
+<path d="M113.5 56L113.47 55.08L113.38 54.16L113.24 53.25L113.04 52.35L112.78 51.46L112.47 50.59L112.1 49.75L111.68 48.92L111.21 48.13L110.7 47.37L110.13 46.64L109.52 45.95L108.87 45.29L108.17 44.68L107.45 44.12L106.68 43.6L105.89 43.13L105.07 42.71L104.22 42.34L103.35 42.03L102.47 41.77L101.57 41.57L100.65 41.43L99.74 41.34L98.81 41.31L97.89 41.34L96.97 41.43L96.06 41.57L95.16 41.77L94.27 42.03L93.41 42.34L92.56 42.71L91.74 43.13L90.94 43.6L90.18 44.12L89.45 44.68L88.76 45.29L88.11 45.95L87.5 46.64L86.93 47.37L86.41 48.13L85.94 48.92L85.52 49.75L85.16 50.59L84.84 51.46L84.59 52.35L84.39 53.25L84.24 54.16L84.15 55.08L84.13 56L84.15 56.92L84.24 57.84L84.39 58.75L84.59 59.65L84.84 60.54L85.16 61.41L85.52 62.25L85.94 63.08L86.41 63.87L86.93 64.63L87.5 65.36L88.11 66.05L88.76 66.71L89.45 67.32L90.18 67.88L90.94 68.4L91.74 68.87L92.56 69.29L93.41 69.66L94.27 69.97L95.16 70.23L96.06 70.43L96.97 70.57L97.89 70.66L98.81 70.69L99.74 70.66L100.65 70.57L101.57 70.43L102.47 70.23L103.35 69.97L104.22 69.66L105.07 69.29L105.89 68.87L106.68 68.4L107.45 67.88L108.17 67.32L108.87 66.71L109.52 66.05L110.13 65.36L110.7 64.63L111.21 63.87L111.68 63.08L112.1 62.25L112.47 61.41L112.78 60.54L113.04 59.65L113.24 58.75L113.38 57.84L113.47 56.92L113.5 56" stroke="#27ffa1" stroke-width="4" opacity=".28"/>
+<path d="M113.5 56L113.47 55.08L113.38 54.16L113.24 53.25L113.04 52.35L112.78 51.46L112.47 50.59L112.1 49.75L111.68 48.92L111.21 48.13L110.7 47.37L110.13 46.64L109.52 45.95L108.87 45.29L108.17 44.68L107.45 44.12L106.68 43.6L105.89 43.13L105.07 42.71L104.22 42.34L103.35 42.03L102.47 41.77L101.57 41.57L100.65 41.43L99.74 41.34L98.81 41.31L97.89 41.34L96.97 41.43L96.06 41.57L95.16 41.77L94.27 42.03L93.41 42.34L92.56 42.71L91.74 43.13L90.94 43.6L90.18 44.12L89.45 44.68L88.76 45.29L88.11 45.95L87.5 46.64L86.93 47.37L86.41 48.13L85.94 48.92L85.52 49.75L85.16 50.59L84.84 51.46L84.59 52.35L84.39 53.25L84.24 54.16L84.15 55.08L84.13 56L84.15 56.92L84.24 57.84L84.39 58.75L84.59 59.65L84.84 60.54L85.16 61.41L85.52 62.25L85.94 63.08L86.41 63.87L86.93 64.63L87.5 65.36L88.11 66.05L88.76 66.71L89.45 67.32L90.18 67.88L90.94 68.4L91.74 68.87L92.56 69.29L93.41 69.66L94.27 69.97L95.16 70.23L96.06 70.43L96.97 70.57L97.89 70.66L98.81 70.69L99.74 70.66L100.65 70.57L101.57 70.43L102.47 70.23L103.35 69.97L104.22 69.66L105.07 69.29L105.89 68.87L106.68 68.4L107.45 67.88L108.17 67.32L108.87 66.71L109.52 66.05L110.13 65.36L110.7 64.63L111.21 63.87L111.68 63.08L112.1 62.25L112.47 61.41L112.78 60.54L113.04 59.65L113.24 58.75L113.38 57.84L113.47 56.92L113.5 56" stroke="#78ffbf" stroke-width="2.2"/></g>
+<g transform="translate(113.5 56)">
+<path d="M-3.6 10.8H3.6L5.4 46H-5.4Z" fill="#26374c" stroke="#71839a"/>
+<path d="M-1.5 0H1.5L3 11H-3Z" fill="url(#ft-metal)"/>
+<path d="M-3.3 4.8H3.3M-3.3 7.2H3.3M-3.3 9.6H3.3" stroke="#dab980" stroke-width="1.2"/>
+</g>
+<g fill="none">
+<ellipse cx="100" cy="56" rx="45" ry="45" stroke="#654532" stroke-width="9.5"/>
+<ellipse cx="100" cy="56" rx="45" ry="45" stroke="#fff1d2" stroke-width="8.2"/>
+<ellipse cx="100" cy="56" rx="45" ry="45" stroke="url(#ft-cu)" stroke-width="5.6"/>
+<ellipse cx="100" cy="56" rx="45" ry="45" stroke="#833f16" stroke-width="5" stroke-dasharray=".45 2.4" opacity=".45"/></g>
+<path d="M66.4 87v16M133.6 87v16" stroke="#c6bfaa" stroke-width="5"/>
+<path d="M133.6 102H133.6V122H133.6Z" fill="#96988e"/>
+<rect x="66.4" y="101.6" width="67.2" height="20.4" rx="3" fill="#e4dfce" stroke="#898a80"/>
+<rect x="69.4" y="105" width="61.2" height="13" rx="2" fill="#b9c1c6"/>
+<circle cx="75.7" cy="111.5" r="2.6" stroke="#53606d" stroke-width=".8" fill="#242931"/><circle cx="83.8" cy="111.5" r="2.6" stroke="#53606d" stroke-width=".8" fill="#242931"/><circle cx="91.9" cy="111.5" r="2.6" stroke="#53606d" stroke-width=".8" fill="#168056"/><circle cx="100" cy="111.5" r="2.6" stroke="#53606d" stroke-width=".8" fill="#168056"/><circle cx="108.1" cy="111.5" r="2.6" stroke="#53606d" stroke-width=".8" fill="#f0eadc"/><circle cx="116.2" cy="111.5" r="2.6" stroke="#53606d" stroke-width=".8" fill="#be3d3b"/><circle cx="124.3" cy="111.5" r="2.6" stroke="#53606d" stroke-width=".8" fill="#2461aa"/>
+</svg></span>
+<span class="info"><span class="meta" id="meta-fadenstrahlrohr"><span>Ph 12 · Magnetisches Feld</span> <span class="marke marke-art">3D-Simulation</span> <span class="marke marke-neu">Neu</span></span>
+<span class="tt" id="titel-fadenstrahlrohr">Fadenstrahlrohr</span></span>
+<span class="pfeil" aria-hidden="true">›</span>
+</button>
+</article>
+<article class="karte glas" data-id="elektronenbeugung">
+<button type="button" class="karte-flaeche" data-oeffnen="elektronenbeugung" aria-haspopup="dialog" aria-labelledby="titel-elektronenbeugung" aria-describedby="meta-elektronenbeugung">
+<span class="kachel" aria-hidden="true"><svg id="kachel-elektronenbeugung" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 130" role="img" aria-label="Elektronenbeugung">
+<rect width="200" height="130" fill="var(--art1, #1c2744)"/>
+<rect x="10" y="57" width="40" height="16" rx="3" fill="#2f6fa8"/>
+<path d="M50 61h28v8H50z" fill="#9aa6ad"/>
+<circle cx="122" cy="65" r="46" fill="#0b1414" stroke="#c8d6dc" stroke-width="2"/>
+<g fill="none" stroke="#5dff9a">
+<circle cx="122" cy="65" r="15" stroke-width="3.2" opacity=".9"/>
+<circle cx="122" cy="65" r="26" stroke-width="2.6" opacity=".7"/>
+</g>
+<circle cx="122" cy="65" r="4" fill="#d8ffe4"/>
+<path d="M78 65h40" stroke="#5dff9a" stroke-width="1.5" stroke-dasharray="3 3" opacity=".6"/>
+<path d="M66 69l3 10" stroke="#e04a3a" stroke-width="3"/>
+</svg></span>
+<span class="info"><span class="meta" id="meta-elektronenbeugung"><span>Ph 13 · Quantenphysik</span> <span class="marke marke-art">3D-Simulation</span> <span class="marke marke-neu">Neu</span></span>
+<span class="tt" id="titel-elektronenbeugung">Elektronenbeugung</span></span>
+<span class="pfeil" aria-hidden="true">›</span>
+</button>
+</article>
+<article class="karte glas" data-id="photoeffekt">
+<button type="button" class="karte-flaeche" data-oeffnen="photoeffekt" aria-haspopup="dialog" aria-labelledby="titel-photoeffekt" aria-describedby="meta-photoeffekt">
+<span class="kachel" aria-hidden="true"><svg id="kachel-photoeffekt" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 130" role="img" aria-label="Photoeffekt">
+<rect width="200" height="130" fill="var(--art1, #1c2744)"/>
+<g stroke-width="4" fill="none" stroke-linecap="round">
+<path d="M40 52L106 56" stroke="#9b7bff"/>
+<path d="M40 63L106 63" stroke="#60fac6"/>
+<path d="M40 74L106 70" stroke="#ffd23f"/>
+</g>
+<rect x="12" y="44" width="26" height="42" rx="5" fill="#d2d7de"/>
+<rect x="38" y="54" width="6" height="18" fill="#96b8cf"/>
+<rect x="110" y="28" width="72" height="81" rx="6" fill="#204051" stroke="#96b8cf" stroke-width="2"/>
+<circle cx="146" cy="62" r="22" fill="#0c1426" stroke="#dc8b50" stroke-width="3"/>
+<g fill="#60fac6">
+<circle cx="136" cy="56" r="2.5"/>
+<circle cx="152" cy="68" r="2.5"/>
+<circle cx="141" cy="74" r="2.5"/>
+</g>
+<circle cx="164" cy="90" r="2" fill="#96b8cf"/>
+<circle cx="170" cy="40" r="2" fill="#96b8cf"/>
+<path d="M53 109h94v9H53z" fill="#d2d7de"/>
+</svg></span>
+<span class="info"><span class="meta" id="meta-photoeffekt"><span>Ph 13 · Quantenphysik</span> <span class="marke marke-art">3D-Simulation</span> <span class="marke marke-neu">Neu</span></span>
+<span class="tt" id="titel-photoeffekt">Photoeffekt</span></span>
+<span class="pfeil" aria-hidden="true">›</span>
+</button>
+</article>
+<article class="karte glas" data-id="1hz-schwingkreis">
+<button type="button" class="karte-flaeche" data-oeffnen="1hz-schwingkreis" aria-haspopup="dialog" aria-labelledby="titel-1hz-schwingkreis" aria-describedby="meta-1hz-schwingkreis">
+<span class="kachel" aria-hidden="true"><svg id="kachel-1hz-schwingkreis" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 130" role="img" aria-label="Kondensator und Doppelspule mit gedämpfter Kondensatorspannung über drei Sekunden">
+<defs><linearGradient id="lc-cu" x2="0" y2="1"><stop offset="0" stop-color="#9a431a"/><stop offset="0.25" stop-color="#ffad60"/><stop offset="0.5" stop-color="#ffe2a5"/><stop offset="0.75" stop-color="#ea863f"/><stop offset="1" stop-color="#913c14"/></linearGradient><linearGradient id="lc-panel" x2="0" y2="1"><stop offset="0" stop-color="#fffdf0"/><stop offset="0.5" stop-color="#d3d5ca"/><stop offset="1" stop-color="#adb5be"/></linearGradient></defs>
+
+<rect x="42" y="6" width="32" height="55" rx="4" fill="url(#lc-panel)" stroke="#667889" stroke-width="1.8"/>
+<path d="M58 14V30M47 30H69M47 36H69M58 36V53" stroke="#213040" stroke-width="3" fill="none"/>
+<g fill="#283340"><circle cx="58" cy="14" r="3.3"/><circle cx="58" cy="52" r="3.3"/></g>
+<rect x="39" y="58" width="38" height="5" rx="2" fill="#6c7d8a"/>
+<rect x="90" y="8" width="70" height="54" rx="5" fill="#334257" stroke="#74889c" stroke-width="1.6"/>
+<rect x="106" y="11" width="38" height="5" rx="1" fill="#e1dfd3"/>
+<circle cx="98" cy="13" r="3" fill="#131b27"/><circle cx="152" cy="13" r="3" fill="#131b27"/>
+<g transform="translate(0 19)">
+<rect x="96" width="58" height="17" rx="3" fill="#642c10"/>
+<path d="M99.5 0l2 17" stroke="url(#lc-cu)" stroke-width="3.9"/><path d="M104.12 0l2 17" stroke="url(#lc-cu)" stroke-width="3.9"/><path d="M108.74 0l2 17" stroke="url(#lc-cu)" stroke-width="3.9"/><path d="M113.36 0l2 17" stroke="url(#lc-cu)" stroke-width="3.9"/><path d="M117.98 0l2 17" stroke="url(#lc-cu)" stroke-width="3.9"/><path d="M122.6 0l2 17" stroke="url(#lc-cu)" stroke-width="3.9"/><path d="M127.22 0l2 17" stroke="url(#lc-cu)" stroke-width="3.9"/><path d="M131.84 0l2 17" stroke="url(#lc-cu)" stroke-width="3.9"/><path d="M136.46 0l2 17" stroke="url(#lc-cu)" stroke-width="3.9"/><path d="M141.08 0l2 17" stroke="url(#lc-cu)" stroke-width="3.9"/><path d="M145.7 0l2 17" stroke="url(#lc-cu)" stroke-width="3.9"/><path d="M150.32 0l2 17" stroke="url(#lc-cu)" stroke-width="3.9"/>
+<path d="M96 -1v19M154 -1v19" stroke="#dce4df" stroke-width="4"/>
+</g><g transform="translate(0 39)">
+<rect x="96" width="58" height="17" rx="3" fill="#642c10"/>
+<path d="M99.5 0l-2 17" stroke="url(#lc-cu)" stroke-width="3.9"/><path d="M104.12 0l-2 17" stroke="url(#lc-cu)" stroke-width="3.9"/><path d="M108.74 0l-2 17" stroke="url(#lc-cu)" stroke-width="3.9"/><path d="M113.36 0l-2 17" stroke="url(#lc-cu)" stroke-width="3.9"/><path d="M117.98 0l-2 17" stroke="url(#lc-cu)" stroke-width="3.9"/><path d="M122.6 0l-2 17" stroke="url(#lc-cu)" stroke-width="3.9"/><path d="M127.22 0l-2 17" stroke="url(#lc-cu)" stroke-width="3.9"/><path d="M131.84 0l-2 17" stroke="url(#lc-cu)" stroke-width="3.9"/><path d="M136.46 0l-2 17" stroke="url(#lc-cu)" stroke-width="3.9"/><path d="M141.08 0l-2 17" stroke="url(#lc-cu)" stroke-width="3.9"/><path d="M145.7 0l-2 17" stroke="url(#lc-cu)" stroke-width="3.9"/><path d="M150.32 0l-2 17" stroke="url(#lc-cu)" stroke-width="3.9"/>
+<path d="M96 -1v19M154 -1v19" stroke="#dce4df" stroke-width="4"/>
+</g>
+<rect x="87" y="58" width="76" height="5" rx="2" fill="#687c90"/>
+<rect x="14" y="69" width="172" height="54" rx="10" fill="#12263c" stroke="#7188a0" stroke-width="2"/>
+<path d="M38.4 73v46M53.8 73v46M69.2 73v46M84.6 73v46M100 73v46M115.4 73v46M130.8 73v46M146.2 73v46M161.6 73v46M20 85H180M20 106H180" stroke="#93b9df" opacity=".16"/>
+<path d="M22 76V116M22 96H179" stroke="#94b7d0" stroke-width="1.3" opacity=".74"/>
+<g fill="none" stroke="#6cf1bc" stroke-linejoin="round" stroke-linecap="round">
+<path d="M23 77L23.51 77.04L24.03 77.15L24.54 77.34L25.05 77.6L25.57 77.93L26.08 78.33L26.59 78.8L27.11 79.33L27.62 79.93L28.13 80.59L28.65 81.31L29.16 82.09L29.67 82.91L30.19 83.78L30.7 84.7L31.21 85.66L31.73 86.65L32.24 87.68L32.75 88.74L33.27 89.82L33.78 90.92L34.29 92.03L34.81 93.16L35.32 94.29L35.83 95.42L36.35 96.55L36.86 97.68L37.37 98.79L37.89 99.88L38.4 100.96L38.91 102.01L39.43 103.03L39.94 104.02L40.45 104.98L40.97 105.89L41.48 106.76L41.99 107.59L42.51 108.36L43.02 109.09L43.53 109.76L44.05 110.37L44.56 110.92L45.07 111.41L45.59 111.83L46.1 112.2L46.61 112.49L47.13 112.72L47.64 112.88L48.15 112.98L48.67 113.01L49.18 112.97L49.69 112.86L50.21 112.68L50.72 112.45L51.23 112.14L51.75 111.78L52.26 111.35L52.77 110.87L53.29 110.32L53.8 109.73L54.31 109.08L54.83 108.38L55.34 107.64L55.85 106.86L56.37 106.03L56.88 105.17L57.39 104.28L57.91 103.36L58.42 102.41L58.93 101.44L59.45 100.45L59.96 99.46L60.47 98.45L60.99 97.43L61.5 96.42L62.01 95.41L62.53 94.4L63.04 93.41L63.55 92.43L64.07 91.47L64.58 90.53L65.09 89.62L65.61 88.73L66.12 87.88L66.63 87.07L67.15 86.29L67.66 85.56L68.17 84.87L68.69 84.23L69.2 83.63L69.71 83.09L70.23 82.6L70.74 82.17L71.25 81.79L71.77 81.48L72.28 81.22L72.79 81.02L73.31 80.88L73.82 80.8L74.33 80.78L74.85 80.82L75.36 80.92L75.87 81.09L76.39 81.3L76.9 81.58L77.41 81.91L77.93 82.3L78.44 82.74L78.95 83.23L79.47 83.77L79.98 84.35L80.49 84.98L81.01 85.65L81.52 86.35L82.03 87.1L82.55 87.87L83.06 88.67L83.57 89.5L84.09 90.35L84.6 91.22L85.11 92.1L85.63 93L86.14 93.9L86.65 94.81L87.17 95.71L87.68 96.62L88.19 97.52L88.71 98.41L89.22 99.28L89.73 100.14L90.25 100.98L90.76 101.79L91.27 102.58L91.79 103.34L92.3 104.06L92.81 104.76L93.33 105.41L93.84 106.02L94.35 106.59L94.87 107.12L95.38 107.6L95.89 108.03L96.41 108.41L96.92 108.74L97.43 109.02L97.95 109.25L98.46 109.42L98.97 109.54L99.49 109.61L100 109.62L100.51 109.58L101.03 109.48L101.54 109.33L102.05 109.13L102.57 108.88L103.08 108.58L103.59 108.23L104.11 107.83L104.62 107.39L105.13 106.9L105.65 106.37L106.16 105.81L106.67 105.21L107.19 104.57L107.7 103.9L108.21 103.21L108.73 102.49L109.24 101.75L109.75 100.98L110.27 100.2L110.78 99.41L111.29 98.61L111.81 97.8L112.32 96.99L112.83 96.18L113.35 95.37L113.86 94.56L114.37 93.77L114.89 92.99L115.4 92.22L115.91 91.47L116.43 90.75L116.94 90.04L117.45 89.37L117.97 88.72L118.48 88.11L118.99 87.52L119.51 86.98L120.02 86.47L120.53 86L121.05 85.58L121.56 85.2L122.07 84.86L122.59 84.57L123.1 84.32L123.61 84.12L124.13 83.97L124.64 83.87L125.15 83.82L125.67 83.81L126.18 83.85L126.69 83.94L127.21 84.08L127.72 84.27L128.23 84.5L128.75 84.77L129.26 85.09L129.77 85.45L130.29 85.85L130.8 86.29L131.31 86.76L131.83 87.27L132.34 87.81L132.85 88.39L133.37 88.99L133.88 89.61L134.39 90.26L134.91 90.92L135.42 91.61L135.93 92.31L136.45 93.02L136.96 93.73L137.47 94.46L137.99 95.19L138.5 95.91L139.01 96.64L139.53 97.35L140.04 98.06L140.55 98.76L141.07 99.45L141.58 100.12L142.09 100.76L142.61 101.39L143.12 101.99L143.63 102.57L144.15 103.12L144.66 103.64L145.17 104.12L145.69 104.57L146.2 104.99L146.71 105.36L147.23 105.7L147.74 106L148.25 106.26L148.77 106.47L149.28 106.65L149.79 106.78L150.31 106.86L150.82 106.91L151.33 106.91L151.85 106.87L152.36 106.78L152.87 106.65L153.39 106.48L153.9 106.27L154.41 106.02L154.93 105.73L155.44 105.41L155.95 105.05L156.47 104.65L156.98 104.22L157.49 103.76L158.01 103.28L158.52 102.76L159.03 102.22L159.55 101.66L160.06 101.08L160.57 100.48L161.09 99.87L161.6 99.24L162.11 98.61L162.63 97.97L163.14 97.32L163.65 96.67L164.17 96.02L164.68 95.37L165.19 94.72L165.71 94.09L166.22 93.47L166.73 92.85L167.25 92.26L167.76 91.68L168.27 91.12L168.79 90.58L169.3 90.07L169.81 89.58L170.33 89.12L170.84 88.69L171.35 88.29L171.87 87.92L172.38 87.59L172.89 87.29L173.41 87.03L173.92 86.8L174.43 86.61L174.95 86.46L175.46 86.35L175.97 86.27L176.49 86.24L177 86.24" stroke-width="6" opacity=".12"/>
+<path d="M23 77L23.51 77.04L24.03 77.15L24.54 77.34L25.05 77.6L25.57 77.93L26.08 78.33L26.59 78.8L27.11 79.33L27.62 79.93L28.13 80.59L28.65 81.31L29.16 82.09L29.67 82.91L30.19 83.78L30.7 84.7L31.21 85.66L31.73 86.65L32.24 87.68L32.75 88.74L33.27 89.82L33.78 90.92L34.29 92.03L34.81 93.16L35.32 94.29L35.83 95.42L36.35 96.55L36.86 97.68L37.37 98.79L37.89 99.88L38.4 100.96L38.91 102.01L39.43 103.03L39.94 104.02L40.45 104.98L40.97 105.89L41.48 106.76L41.99 107.59L42.51 108.36L43.02 109.09L43.53 109.76L44.05 110.37L44.56 110.92L45.07 111.41L45.59 111.83L46.1 112.2L46.61 112.49L47.13 112.72L47.64 112.88L48.15 112.98L48.67 113.01L49.18 112.97L49.69 112.86L50.21 112.68L50.72 112.45L51.23 112.14L51.75 111.78L52.26 111.35L52.77 110.87L53.29 110.32L53.8 109.73L54.31 109.08L54.83 108.38L55.34 107.64L55.85 106.86L56.37 106.03L56.88 105.17L57.39 104.28L57.91 103.36L58.42 102.41L58.93 101.44L59.45 100.45L59.96 99.46L60.47 98.45L60.99 97.43L61.5 96.42L62.01 95.41L62.53 94.4L63.04 93.41L63.55 92.43L64.07 91.47L64.58 90.53L65.09 89.62L65.61 88.73L66.12 87.88L66.63 87.07L67.15 86.29L67.66 85.56L68.17 84.87L68.69 84.23L69.2 83.63L69.71 83.09L70.23 82.6L70.74 82.17L71.25 81.79L71.77 81.48L72.28 81.22L72.79 81.02L73.31 80.88L73.82 80.8L74.33 80.78L74.85 80.82L75.36 80.92L75.87 81.09L76.39 81.3L76.9 81.58L77.41 81.91L77.93 82.3L78.44 82.74L78.95 83.23L79.47 83.77L79.98 84.35L80.49 84.98L81.01 85.65L81.52 86.35L82.03 87.1L82.55 87.87L83.06 88.67L83.57 89.5L84.09 90.35L84.6 91.22L85.11 92.1L85.63 93L86.14 93.9L86.65 94.81L87.17 95.71L87.68 96.62L88.19 97.52L88.71 98.41L89.22 99.28L89.73 100.14L90.25 100.98L90.76 101.79L91.27 102.58L91.79 103.34L92.3 104.06L92.81 104.76L93.33 105.41L93.84 106.02L94.35 106.59L94.87 107.12L95.38 107.6L95.89 108.03L96.41 108.41L96.92 108.74L97.43 109.02L97.95 109.25L98.46 109.42L98.97 109.54L99.49 109.61L100 109.62L100.51 109.58L101.03 109.48L101.54 109.33L102.05 109.13L102.57 108.88L103.08 108.58L103.59 108.23L104.11 107.83L104.62 107.39L105.13 106.9L105.65 106.37L106.16 105.81L106.67 105.21L107.19 104.57L107.7 103.9L108.21 103.21L108.73 102.49L109.24 101.75L109.75 100.98L110.27 100.2L110.78 99.41L111.29 98.61L111.81 97.8L112.32 96.99L112.83 96.18L113.35 95.37L113.86 94.56L114.37 93.77L114.89 92.99L115.4 92.22L115.91 91.47L116.43 90.75L116.94 90.04L117.45 89.37L117.97 88.72L118.48 88.11L118.99 87.52L119.51 86.98L120.02 86.47L120.53 86L121.05 85.58L121.56 85.2L122.07 84.86L122.59 84.57L123.1 84.32L123.61 84.12L124.13 83.97L124.64 83.87L125.15 83.82L125.67 83.81L126.18 83.85L126.69 83.94L127.21 84.08L127.72 84.27L128.23 84.5L128.75 84.77L129.26 85.09L129.77 85.45L130.29 85.85L130.8 86.29L131.31 86.76L131.83 87.27L132.34 87.81L132.85 88.39L133.37 88.99L133.88 89.61L134.39 90.26L134.91 90.92L135.42 91.61L135.93 92.31L136.45 93.02L136.96 93.73L137.47 94.46L137.99 95.19L138.5 95.91L139.01 96.64L139.53 97.35L140.04 98.06L140.55 98.76L141.07 99.45L141.58 100.12L142.09 100.76L142.61 101.39L143.12 101.99L143.63 102.57L144.15 103.12L144.66 103.64L145.17 104.12L145.69 104.57L146.2 104.99L146.71 105.36L147.23 105.7L147.74 106L148.25 106.26L148.77 106.47L149.28 106.65L149.79 106.78L150.31 106.86L150.82 106.91L151.33 106.91L151.85 106.87L152.36 106.78L152.87 106.65L153.39 106.48L153.9 106.27L154.41 106.02L154.93 105.73L155.44 105.41L155.95 105.05L156.47 104.65L156.98 104.22L157.49 103.76L158.01 103.28L158.52 102.76L159.03 102.22L159.55 101.66L160.06 101.08L160.57 100.48L161.09 99.87L161.6 99.24L162.11 98.61L162.63 97.97L163.14 97.32L163.65 96.67L164.17 96.02L164.68 95.37L165.19 94.72L165.71 94.09L166.22 93.47L166.73 92.85L167.25 92.26L167.76 91.68L168.27 91.12L168.79 90.58L169.3 90.07L169.81 89.58L170.33 89.12L170.84 88.69L171.35 88.29L171.87 87.92L172.38 87.59L172.89 87.29L173.41 87.03L173.92 86.8L174.43 86.61L174.95 86.46L175.46 86.35L175.97 86.27L176.49 86.24L177 86.24" stroke-width="3"/>
+</g>
+</svg></span>
+<span class="info"><span class="meta" id="meta-1hz-schwingkreis"><span>Ph 12 · Elektromagnetische Schwingungen</span> <span class="marke marke-art">3D-Simulation</span> <span class="marke marke-neu">Neu</span></span>
+<span class="tt" id="titel-1hz-schwingkreis">1-Hz-Schwingkreis</span></span>
+<span class="pfeil" aria-hidden="true">›</span>
+</button>
+</article>
+<article class="karte glas" data-id="franck-hertz">
+<button type="button" class="karte-flaeche" data-oeffnen="franck-hertz" aria-haspopup="dialog" aria-labelledby="titel-franck-hertz" aria-describedby="meta-franck-hertz">
+<span class="kachel" aria-hidden="true"><svg id="kachel-franck-hertz" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 130" role="img" aria-label="Franck-Hertz-Röhre mit Hg und Auffängerstrom von 0 bis 32 Volt Beschleunigungsspannung">
+<defs><linearGradient id="fh-glass" x2="0" y2="1"><stop offset="0" stop-color="#84aebe"/><stop offset="0.25" stop-color="#23445e"/><stop offset="0.5" stop-color="#0f253e"/><stop offset="0.75" stop-color="#17374d"/><stop offset="1" stop-color="#5f879d"/></linearGradient><linearGradient id="fh-steel" x2="0" y2="1"><stop offset="0" stop-color="#64768a"/><stop offset="0.33" stop-color="#e6edf3"/><stop offset="0.67" stop-color="#8195a5"/><stop offset="1" stop-color="#435366"/></linearGradient><radialGradient id="fh-heat"><stop stop-color="#ff9d30" stop-opacity=".85"/><stop offset="1" stop-color="#ff5c22" stop-opacity="0"/></radialGradient></defs>
+
+<path d="M12 27H38M12 43H38M162 35H188" stroke="#758ca2" stroke-width="5" stroke-linecap="round"/>
+<rect x="23" y="13" width="154" height="44" rx="8" fill="url(#fh-steel)" stroke="#516478" stroke-width="2"/>
+<rect x="33" y="7" width="134" height="56" rx="22" fill="url(#fh-glass)" stroke="#87aabd" stroke-width="2"/>
+<path d="M45 18Q49 12 61 12H120" stroke="#e0f8ff" opacity=".72" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+<circle cx="56" cy="35" r="24" fill="url(#fh-heat)"/>
+<path d="M34 27H51L55 22L60 28L52 35L60 42L55 48L51 43H34" fill="none" stroke="#ffc460" stroke-width="3.4" stroke-linejoin="round"/>
+<path d="M65 20V50" stroke="#ff9651" stroke-width="4"/>
+<path d="M132 16V54" stroke="#d9e3ed" stroke-dasharray="3.5 3" stroke-width="3"/>
+<path d="M146 20V50M146 35H166" stroke="#c6d4df" stroke-width="4"/>
+<g fill="#49c4ff"><circle cx="79" cy="32" r="2.5"/><circle cx="99" cy="39" r="2.5"/><circle cx="118" cy="29" r="2.5"/></g>
+<g fill="#b0bfce" opacity=".75"><circle cx="88" cy="22" r="3.3"/><circle cx="79" cy="46" r="3.3"/><circle cx="108" cy="24" r="3.3"/><circle cx="117" cy="46" r="3.3"/></g>
+<rect x="14" y="69" width="172" height="54" rx="10" fill="#12263c" stroke="#7188a0" stroke-width="2"/>
+<path d="M38.4 73v46M53.8 73v46M69.2 73v46M84.6 73v46M100 73v46M115.4 73v46M130.8 73v46M146.2 73v46M161.6 73v46M20 85H180M20 106H180" stroke="#93b9df" opacity=".16"/>
+<path d="M22 76V116M22 115H179" stroke="#94b7d0" stroke-width="1.3" opacity=".74"/>
+<g fill="none" stroke="#50ceff" stroke-linejoin="round" stroke-linecap="round">
+<path d="M23 115L23.48 115L23.96 115L24.44 115L24.93 115L25.41 115L25.89 115L26.37 115L26.85 115L27.33 115L27.81 115L28.29 115L28.78 115L29.26 115L29.74 115L30.22 115L30.7 115L31.18 115L31.66 115L32.14 115L32.63 115L33.11 115L33.59 115L34.07 115L34.55 114.99L35.03 114.99L35.51 114.99L35.99 114.98L36.48 114.97L36.96 114.96L37.44 114.95L37.92 114.94L38.4 114.92L38.88 114.91L39.36 114.89L39.84 114.86L40.33 114.84L40.81 114.81L41.29 114.78L41.77 114.75L42.25 114.71L42.73 114.67L43.21 114.62L43.69 114.57L44.17 114.52L44.66 114.46L45.14 114.4L45.62 114.34L46.1 114.27L46.58 114.2L47.06 114.13L47.54 114.05L48.03 113.97L48.51 113.89L48.99 113.81L49.47 113.72L49.95 113.63L50.43 113.54L50.91 113.44L51.39 113.36L51.88 113.26L52.36 113.17L52.84 113.08L53.32 113L53.8 112.92L54.28 112.83L54.76 112.79L55.24 112.74L55.73 112.8L56.21 112.94L56.69 113.21L57.17 113.74L57.65 114.17L58.13 114.47L58.61 114.51L59.09 114.48L59.58 114.42L60.06 114.35L60.54 114.28L61.02 114.2L61.5 114.12L61.98 114.03L62.46 113.93L62.94 113.82L63.43 113.71L63.91 113.59L64.39 113.46L64.87 113.32L65.35 113.17L65.83 113.02L66.31 112.86L66.79 112.69L67.28 112.52L67.76 112.34L68.24 112.15L68.72 111.96L69.2 111.76L69.68 111.56L70.16 111.36L70.64 111.15L71.13 110.95L71.61 110.74L72.09 110.53L72.57 110.32L73.05 110.11L73.53 109.9L74.01 109.7L74.49 109.49L74.97 109.28L75.46 109.09L75.94 108.91L76.42 108.74L76.9 108.59L77.38 108.43L77.86 108.32L78.34 108.2L78.83 108.16L79.31 108.21L79.79 108.61L80.27 109.09L80.75 110.27L81.23 111.59L81.71 112.69L82.19 113.11L82.68 113.38L83.16 113.41L83.64 113.3L84.12 113.18L84.6 113L85.08 112.82L85.56 112.62L86.04 112.4L86.53 112.18L87.01 111.94L87.49 111.68L87.97 111.41L88.45 111.13L88.93 110.84L89.41 110.53L89.89 110.21L90.38 109.88L90.86 109.54L91.34 109.2L91.82 108.84L92.3 108.48L92.78 108.12L93.26 107.75L93.74 107.38L94.23 107.01L94.71 106.64L95.19 106.27L95.67 105.9L96.15 105.54L96.63 105.18L97.11 104.85L97.59 104.5L98.08 104.16L98.56 103.85L99.04 103.52L99.52 103.24L100 102.95L100.48 102.69L100.96 102.47L101.44 102.2L101.93 102.17L102.41 102.17L102.89 102.34L103.37 102.87L103.85 103.52L104.33 105.12L104.81 107.31L105.29 109.26L105.77 110.52L106.26 111.39L106.74 111.7L107.22 111.72L107.7 111.67L108.18 111.46L108.66 111.15L109.14 110.84L109.63 110.49L110.11 110.11L110.59 109.72L111.07 109.3L111.55 108.87L112.03 108.41L112.51 107.94L112.99 107.45L113.48 106.94L113.96 106.42L114.44 105.88L114.92 105.34L115.4 104.78L115.88 104.22L116.36 103.66L116.84 103.09L117.33 102.53L117.81 101.96L118.29 101.4L118.77 100.85L119.25 100.3L119.73 99.76L120.21 99.27L120.69 98.75L121.18 98.24L121.66 97.75L122.14 97.3L122.62 96.87L123.1 96.42L123.58 95.98L124.06 95.56L124.54 95.28L125.03 95.07L125.51 94.81L125.99 94.76L126.47 94.89L126.95 95.69L127.43 96.93L127.91 99.36L128.39 101.99L128.88 104.26L129.36 106.94L129.84 108.26L130.32 109.16L130.8 109.63L131.28 109.67L131.76 109.47L132.24 109.05L132.73 108.63L133.21 108.19L133.69 107.67L134.17 107.1L134.65 106.53L135.13 105.9L135.61 105.25L136.09 104.57L136.57 103.86L137.06 103.14L137.54 102.4L138.02 101.64L138.5 100.87L138.98 100.09L139.46 99.31L139.94 98.52L140.43 97.73L140.91 96.94L141.39 96.16L141.87 95.38L142.35 94.62L142.83 93.87L143.31 93.14L143.79 92.42L144.28 91.76L144.76 91.08L145.24 90.42L145.72 89.78L146.2 89.25L146.68 88.61L147.16 88.08L147.64 87.62L148.13 87.08L148.61 86.79L149.09 86.75L149.57 86.67L150.05 87.03L150.53 87.78L151.01 89.2L151.49 91.56L151.97 95.47L152.46 98.24L152.94 101.47L153.42 104.26L153.9 105.81L154.38 106.56L154.86 106.72L155.34 106.84L155.83 106.54L156.31 106.2L156.79 105.46L157.27 104.82L157.75 104.1L158.23 103.33L158.71 102.53L159.19 101.7L159.68 100.79L160.16 99.85L160.64 98.89L161.12 97.9L161.6 96.89L162.08 95.87L162.56 94.84L163.04 93.81L163.53 92.77L164.01 91.73L164.49 90.7L164.97 89.68L165.45 88.67L165.93 87.68L166.41 86.71L166.89 85.76L167.38 84.83L167.86 83.93L168.34 83.12L168.82 82.28L169.3 81.46L169.78 80.68L170.26 80.04L170.74 79.32L171.22 78.68L171.71 78.25L172.19 77.67L172.67 77.29L173.15 77L173.63 77.33L174.11 77.94L174.59 80.12L175.08 83.07L175.56 87.5L176.04 91.46L176.52 96.31L177 100.04" stroke-width="6" opacity=".12"/>
+<path d="M23 115L23.48 115L23.96 115L24.44 115L24.93 115L25.41 115L25.89 115L26.37 115L26.85 115L27.33 115L27.81 115L28.29 115L28.78 115L29.26 115L29.74 115L30.22 115L30.7 115L31.18 115L31.66 115L32.14 115L32.63 115L33.11 115L33.59 115L34.07 115L34.55 114.99L35.03 114.99L35.51 114.99L35.99 114.98L36.48 114.97L36.96 114.96L37.44 114.95L37.92 114.94L38.4 114.92L38.88 114.91L39.36 114.89L39.84 114.86L40.33 114.84L40.81 114.81L41.29 114.78L41.77 114.75L42.25 114.71L42.73 114.67L43.21 114.62L43.69 114.57L44.17 114.52L44.66 114.46L45.14 114.4L45.62 114.34L46.1 114.27L46.58 114.2L47.06 114.13L47.54 114.05L48.03 113.97L48.51 113.89L48.99 113.81L49.47 113.72L49.95 113.63L50.43 113.54L50.91 113.44L51.39 113.36L51.88 113.26L52.36 113.17L52.84 113.08L53.32 113L53.8 112.92L54.28 112.83L54.76 112.79L55.24 112.74L55.73 112.8L56.21 112.94L56.69 113.21L57.17 113.74L57.65 114.17L58.13 114.47L58.61 114.51L59.09 114.48L59.58 114.42L60.06 114.35L60.54 114.28L61.02 114.2L61.5 114.12L61.98 114.03L62.46 113.93L62.94 113.82L63.43 113.71L63.91 113.59L64.39 113.46L64.87 113.32L65.35 113.17L65.83 113.02L66.31 112.86L66.79 112.69L67.28 112.52L67.76 112.34L68.24 112.15L68.72 111.96L69.2 111.76L69.68 111.56L70.16 111.36L70.64 111.15L71.13 110.95L71.61 110.74L72.09 110.53L72.57 110.32L73.05 110.11L73.53 109.9L74.01 109.7L74.49 109.49L74.97 109.28L75.46 109.09L75.94 108.91L76.42 108.74L76.9 108.59L77.38 108.43L77.86 108.32L78.34 108.2L78.83 108.16L79.31 108.21L79.79 108.61L80.27 109.09L80.75 110.27L81.23 111.59L81.71 112.69L82.19 113.11L82.68 113.38L83.16 113.41L83.64 113.3L84.12 113.18L84.6 113L85.08 112.82L85.56 112.62L86.04 112.4L86.53 112.18L87.01 111.94L87.49 111.68L87.97 111.41L88.45 111.13L88.93 110.84L89.41 110.53L89.89 110.21L90.38 109.88L90.86 109.54L91.34 109.2L91.82 108.84L92.3 108.48L92.78 108.12L93.26 107.75L93.74 107.38L94.23 107.01L94.71 106.64L95.19 106.27L95.67 105.9L96.15 105.54L96.63 105.18L97.11 104.85L97.59 104.5L98.08 104.16L98.56 103.85L99.04 103.52L99.52 103.24L100 102.95L100.48 102.69L100.96 102.47L101.44 102.2L101.93 102.17L102.41 102.17L102.89 102.34L103.37 102.87L103.85 103.52L104.33 105.12L104.81 107.31L105.29 109.26L105.77 110.52L106.26 111.39L106.74 111.7L107.22 111.72L107.7 111.67L108.18 111.46L108.66 111.15L109.14 110.84L109.63 110.49L110.11 110.11L110.59 109.72L111.07 109.3L111.55 108.87L112.03 108.41L112.51 107.94L112.99 107.45L113.48 106.94L113.96 106.42L114.44 105.88L114.92 105.34L115.4 104.78L115.88 104.22L116.36 103.66L116.84 103.09L117.33 102.53L117.81 101.96L118.29 101.4L118.77 100.85L119.25 100.3L119.73 99.76L120.21 99.27L120.69 98.75L121.18 98.24L121.66 97.75L122.14 97.3L122.62 96.87L123.1 96.42L123.58 95.98L124.06 95.56L124.54 95.28L125.03 95.07L125.51 94.81L125.99 94.76L126.47 94.89L126.95 95.69L127.43 96.93L127.91 99.36L128.39 101.99L128.88 104.26L129.36 106.94L129.84 108.26L130.32 109.16L130.8 109.63L131.28 109.67L131.76 109.47L132.24 109.05L132.73 108.63L133.21 108.19L133.69 107.67L134.17 107.1L134.65 106.53L135.13 105.9L135.61 105.25L136.09 104.57L136.57 103.86L137.06 103.14L137.54 102.4L138.02 101.64L138.5 100.87L138.98 100.09L139.46 99.31L139.94 98.52L140.43 97.73L140.91 96.94L141.39 96.16L141.87 95.38L142.35 94.62L142.83 93.87L143.31 93.14L143.79 92.42L144.28 91.76L144.76 91.08L145.24 90.42L145.72 89.78L146.2 89.25L146.68 88.61L147.16 88.08L147.64 87.62L148.13 87.08L148.61 86.79L149.09 86.75L149.57 86.67L150.05 87.03L150.53 87.78L151.01 89.2L151.49 91.56L151.97 95.47L152.46 98.24L152.94 101.47L153.42 104.26L153.9 105.81L154.38 106.56L154.86 106.72L155.34 106.84L155.83 106.54L156.31 106.2L156.79 105.46L157.27 104.82L157.75 104.1L158.23 103.33L158.71 102.53L159.19 101.7L159.68 100.79L160.16 99.85L160.64 98.89L161.12 97.9L161.6 96.89L162.08 95.87L162.56 94.84L163.04 93.81L163.53 92.77L164.01 91.73L164.49 90.7L164.97 89.68L165.45 88.67L165.93 87.68L166.41 86.71L166.89 85.76L167.38 84.83L167.86 83.93L168.34 83.12L168.82 82.28L169.3 81.46L169.78 80.68L170.26 80.04L170.74 79.32L171.22 78.68L171.71 78.25L172.19 77.67L172.67 77.29L173.15 77L173.63 77.33L174.11 77.94L174.59 80.12L175.08 83.07L175.56 87.5L176.04 91.46L176.52 96.31L177 100.04" stroke-width="3"/>
+</g>
+</svg></span>
+<span class="info"><span class="meta" id="meta-franck-hertz"><span>Ph 13 · Atomphysik</span> <span class="marke marke-art">3D-Simulation</span> <span class="marke marke-neu">Neu</span></span>
+<span class="tt" id="titel-franck-hertz">Franck-Hertz-Versuch</span></span>
+<span class="pfeil" aria-hidden="true">›</span>
+</button>
+</article>
+<article class="karte glas" data-id="achterbahn">
+<button type="button" class="karte-flaeche" data-oeffnen="achterbahn" aria-haspopup="dialog" aria-labelledby="titel-achterbahn" aria-describedby="meta-achterbahn">
+<span class="kachel" aria-hidden="true"><svg id="kachel-achterbahn" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 130" role="img" aria-label="Achterbahn" xmlns:c2pa="http://c2pa.org/manifest">
+<rect width="200" height="130" fill="var(--art1, #1c2744)"/>
+<g fill="#dfe3e8"><rect x="9" y="30" width="59" height="77" rx="3"/><rect x="70.5" y="30" width="59" height="77" rx="3"/><rect x="132" y="30" width="59" height="77" rx="3"/></g>
+<g stroke="#b4bcc6" stroke-width=".7"><path d="M9 84.5H191"/><path d="M9 71H191"/><path d="M9 57.5H191"/></g>
+<rect x="4" y="107" width="192" height="7" rx="1.5" fill="#cdb891"/>
+<path d="M14.0 54.8L17.2 54.8L20.5 54.8L23.7 54.9L27.0 55.5L30.2 56.7L33.4 58.4L36.7 60.7L39.9 63.3L43.2 66.4L46.4 69.7L49.6 73.2L52.9 76.9L56.1 80.4L59.4 83.9L62.6 87.2L65.8 90.2L69.1 92.8L72.3 94.9L75.6 96.5L78.8 97.5L82.0 98.0L85.3 98.0L88.5 98.0L91.8 98.0L95.0 98.0L98.2 98.0L101.5 98.0L104.7 98.0L108.0 98.0L111.2 98.0L114.4 98.0L117.7 97.9L120.9 97.2L124.2 96.1L127.4 94.5L130.6 92.6L133.9 90.4L137.1 88.2L140.4 85.9L143.6 83.7L146.8 81.7L150.1 80.0L153.3 78.8L156.6 78.0L159.8 77.8L163.0 77.8L166.3 77.8L169.5 77.8L172.8 77.8L176.0 77.8L179.2 77.8L182.5 77.8L185.7 77.8" fill="none" stroke="#2450b8" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M99.05 72v8" stroke="#6b7480" stroke-width="2"/><path d="M93.05 78h12v13h-3.5v-7h-5v7h-3.5z" fill="#26282b"/>
+<g transform="translate(51.3 75.0) rotate(48.1)"><path d="M-9-5q0-4 4-4l3-4h5l4 4q4 0 4 4v1h-20z" fill="#d5262d"/><path d="M-1-13v-8h3v8z" fill="#26282b"/><circle cx="-5" cy="-4" r="2.5" fill="#26282b"/><circle cx="6.5" cy="-4" r="2.5" fill="#26282b"/></g>
+<rect x="14" y="88" width="34" height="19" rx="2" fill="#c6c7c2"/><rect x="18" y="91.5" width="26" height="8" fill="#1a0c0c"/><path d="M23 93.5h3.5M23 95.5h3.5M23 97.5h3.5M29 93.5h3.5M29 95.5h3.5M29 97.5h3.5M35 93.5h3.5M35 95.5h3.5M35 97.5h3.5" stroke="#ff3b30" stroke-width="1.1"/>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYToyNjkyNDliMy0yMDhkLTQ1YmEtODEwMS1hM2MyNGQwODA1OWIAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaMMdeIjvTt+2QZEYNsA5quIAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDoxOGEzMmY4YS0xZjg4LTQ4ODYtYmYyMS03ODRlNjBmOWMzNGNscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNo/usNOGWmTzadtUpOJVcDhQAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFgg9JNNtwse7fYMGMbwtrhX0Ndb66ysqngGFf7lWpVBEnOkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaIg+MMWKRAviotCs5GY3FZAAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIEh0SKLR6kM3UvAq97UGyKmZIy3m0quyyu/iKAIXneHPZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GQd5Zmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjI2OTI0OWIzLTIwOGQtNDViYS04MTAxLWEzYzI0ZDA4MDU5Yi9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOmJjMzJkZDUyLWI2ZDItNGUwZS1hOTMxLWM1YWZhM2JkZWMwOXJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCD0k023Cx7t9gwYxvC2uFfQ11vrrKyqeAYV/uValUESc6JjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggQk8jVWpQiNnGYHeGR5xv188sHXpC1Re9n1bTti2eBdqiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFgg4LuGTxEeUrsPpbbKgrjuyzHa7KOa9TB18Ee1y0EVezx0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQAg5lGTJqTDB9fewXoI3+X17cLKetqBKVpM8yFDLQ20uCYoNbhhftfN2GCKP+WePeCmI75zYQPsfW8ilqCZQHl4=</c2pa:manifest></metadata></svg></span>
+<span class="info"><span class="meta" id="meta-achterbahn"><span>Ph 9 · Mechanische Energie</span> <span class="marke marke-art">3D-Simulation</span> <span class="marke marke-neu">Neu</span></span>
+<span class="tt" id="titel-achterbahn">Achterbahn</span></span>
+<span class="pfeil" aria-hidden="true">›</span>
+</button>
+</article>
+<article class="karte glas" data-id="ueberholvorgang">
+<button type="button" class="karte-flaeche" data-oeffnen="ueberholvorgang" aria-haspopup="dialog" aria-labelledby="titel-ueberholvorgang" aria-describedby="meta-ueberholvorgang">
+<span class="kachel" aria-hidden="true"><svg id="kachel-ueberholvorgang" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 130" role="img" aria-label="Ein blauer Pkw überholt einen orangefarbenen Lkw. Beide Fronten liegen auf gleicher Höhe.">
+<!-- Beispiel lkw bei 13,5 s: beide Fronten bei 375 m. 12 px/m, Längen 54 und 144 px. -->
+<defs>
+ <linearGradient id="uh-road" x2="0" y2="1"><stop stop-color="#293548"/><stop offset=".48" stop-color="#506078"/><stop offset="1" stop-color="#334055"/></linearGradient>
+ <linearGradient id="uh-blue" x2="0" y2="1"><stop stop-color="#19569b"/><stop offset=".2" stop-color="#80d7ff"/><stop offset=".48" stop-color="#338eff"/><stop offset=".84" stop-color="#1c64d5"/><stop offset="1" stop-color="#133566"/></linearGradient>
+ <linearGradient id="uh-orange" x2="0" y2="1"><stop stop-color="#b94b15"/><stop offset=".15" stop-color="#ffbd62"/><stop offset=".5" stop-color="#ff912f"/><stop offset=".85" stop-color="#f6741b"/><stop offset="1" stop-color="#a2330d"/></linearGradient>
+ <linearGradient id="uh-glass" x2=".35" y2="1"><stop stop-color="#497698"/><stop offset=".6" stop-color="#102035"/><stop offset="1" stop-color="#27384f"/></linearGradient>
+</defs>
+<rect x="7" y="12" width="186" height="106" rx="14" fill="#74957b"/>
+<rect x="7" y="19" width="186" height="92" rx="7" fill="url(#uh-road)"/>
+<path d="M10 23H190M10 107H190" stroke="#f0f3f5" stroke-width="2.5"/>
+<path d="M14 65H186" stroke="#e1e9f1" stroke-width="2.5" stroke-dasharray="18 13"/>
+<path d="M51 40H112M75 48H112M96 35H113" stroke="#afdeff" stroke-width="2.5" opacity=".72" stroke-linecap="round"/>
+<g fill="#0b1120" opacity=".6"><rect x="119" y="36" width="55" height="23" rx="8"/><rect x="29" y="74" width="143" height="30" rx="5"/></g>
+<rect x="117" y="33" width="54" height="22" rx="8" fill="url(#uh-blue)" stroke="#17385f"/>
+<path d="M124 37Q140 32 156 36Q161 44 156 52Q139 56 124 51Z" fill="url(#uh-glass)"/>
+<rect x="131" y="37" width="19" height="14" rx="3" fill="url(#uh-blue)"/>
+<path d="M168 37V41M168 47V51" stroke="#fff9cd" stroke-width="3"/><path d="M119 37V41M119 47V51" stroke="#ff5742" stroke-width="3"/>
+<rect x="135" y="76" width="26" height="20" rx="3" fill="#172334"/>
+<rect x="27" y="71" width="115" height="30" rx="3" fill="url(#uh-orange)" stroke="#8f4017"/>
+<path d="M31 74H139M31 97H139" stroke="#fff3c9" stroke-width="1.5" opacity=".7"/>
+<path d="M33 76V96" stroke="#a14019" stroke-width="2"/>
+<rect x="146" y="72" width="25" height="28" rx="4" fill="url(#uh-orange)" stroke="#8f4017"/>
+<path d="M152 74H165Q169 86 165 98H152L159 94V78Z" fill="url(#uh-glass)"/>
+<path d="M169 75V80M169 92V97" stroke="#fff7c0" stroke-width="3"/>
+</svg></span>
+<span class="info"><span class="meta" id="meta-ueberholvorgang"><span>Ph 10 · Bewegungen</span> <span class="marke marke-art">Animation</span> <span class="marke marke-neu">Neu</span></span>
+<span class="tt" id="titel-ueberholvorgang">Der Überholvorgang</span></span>
+<span class="pfeil" aria-hidden="true">›</span>
+</button>
+</article>
+<article class="karte glas" data-id="reaktion-bremsweg">
+<button type="button" class="karte-flaeche" data-oeffnen="reaktion-bremsweg" aria-haspopup="dialog" aria-labelledby="titel-reaktion-bremsweg" aria-describedby="meta-reaktion-bremsweg">
+<span class="kachel" aria-hidden="true"><svg id="kachel-reaktion-bremsweg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 130" role="img" aria-label="Blick durch die Windschutzscheibe auf einen Ball, der von rechts auf die Fahrbahn rollt">
+<defs>
+ <linearGradient id="rb-sky" x2="0" y2="1"><stop stop-color="#6fb8f7"/><stop offset="1" stop-color="#e9f8ff"/></linearGradient>
+ <linearGradient id="rb-road" x2="0" y2="1"><stop stop-color="#738191"/><stop offset="1" stop-color="#414c60"/></linearGradient>
+ <linearGradient id="rb-dash" x2="0" y2="1"><stop stop-color="#53657a"/><stop offset=".23" stop-color="#263548"/><stop offset="1" stop-color="#111e30"/></linearGradient>
+ <radialGradient id="rb-ball" cx=".35" cy=".29" r=".75"><stop stop-color="#ffe4a0"/><stop offset=".45" stop-color="#ff9723"/><stop offset=".8" stop-color="#ff5a10"/><stop offset="1" stop-color="#b9310b"/></radialGradient>
+</defs>
+<rect x="7" y="10" width="186" height="110" rx="16" fill="#19273b" stroke="#687b94" stroke-width="2"/>
+<path d="M16 20Q100 14 184 20L176 63H24Z" fill="url(#rb-sky)"/>
+<path d="M21 54L50 47H138L179 52L172 94H28Z" fill="#7ea658"/>
+<path d="M25 57V34L40 25L55 34V54ZM57 52V40L65 35L73 40V50Z" fill="#ffefc2"/>
+<path d="M40 25V55L55 54V34ZM65 35V51L73 50V40Z" fill="#d0a886"/>
+<path d="M23 35L40 24L56 34M56 41L65 34L74 40" fill="none" stroke="#b65639" stroke-width="3"/>
+<path d="M32 37V44M46 37V44M61 42V46" stroke="#50738c" stroke-width="5"/>
+<path d="M158 37V58M133 41V53M81 43V51" stroke="#765843" stroke-width="4"/>
+<g fill="#32755d"><circle cx="158" cy="35" r="13"/><circle cx="133" cy="41" r="9"/><circle cx="81" cy="43" r="5"/></g>
+<path d="M92 48L174 96H26L25 66Z" fill="url(#rb-road)"/>
+<path d="M92 48L28 96H35ZM92 48L171 96H177Z" fill="#e1e6e9"/>
+<path d="M86 53L80 58M74 63L64 71M55 79L39 93" stroke="#fef8e5" stroke-width="3"/>
+<g transform="translate(137 48)">
+ <rect x="0" y="10" width="34" height="15" rx="4" fill="#18283c"/>
+ <path d="M0 19L1 10L6 0H28L33 10V19Z" fill="#388ce0" stroke="#1a5793"/>
+ <path d="M5 10L8 3H26L29 10Z" fill="#18354d"/>
+ <path d="M2 14H9M25 14H32" stroke="#ff6743" stroke-width="4"/>
+ <path d="M12 16H22" stroke="#d9e3eb" stroke-width="3"/>
+</g>
+<!-- Fahransicht: 31,25 px/m, Augenhöhe 1,28 m, Seitenabstand 0,8 m, Ballradius mit Sichtbarkeitszuschlag. -->
+<g transform="translate(117 88) scale(7.49)">
+ <ellipse rx="1.25" ry=".35" fill="#111a2b" opacity=".55"/>
+ <circle cy="-1" r="1" fill="url(#rb-ball)" stroke="#743b28" stroke-width=".08"/>
+ <path d="M-.72-1.68Q.24-1.63.93-1.32M-.93-.7Q-.08-.81.69-.29" fill="none" stroke="#914322" stroke-width=".1"/>
+</g>
+<rect x="83" y="16" width="40" height="11" rx="4" fill="#172337"/>
+<rect x="86" y="19" width="34" height="5" rx="2" fill="#92a9ba"/>
+<path d="M15 99Q100 83 185 99V107Q185 115 174 115H26Q15 115 15 107Z" fill="url(#rb-dash)"/>
+<path d="M99 104H129M99 108H129" stroke="#8292a5" stroke-width="2"/>
+<path d="M30 116Q33 74 77 91Q90 97 91 116" fill="none" stroke="#75839a" stroke-width="10"/>
+<path d="M30 116Q33 74 77 91Q90 97 91 116M39 106L61 113L83 106" fill="none" stroke="#0b172a" stroke-width="7"/>
+</svg></span>
+<span class="info"><span class="meta" id="meta-reaktion-bremsweg"><span>Ph 10 · Bewegungen</span> <span class="marke marke-art">Animation</span> <span class="marke marke-neu">Neu</span></span>
+<span class="tt" id="titel-reaktion-bremsweg">Reaktion und Anhalteweg</span></span>
+<span class="pfeil" aria-hidden="true">›</span>
+</button>
+</article>
+<article class="karte glas werkzeug" data-werkzeug="stroboskop">
+<a class="karte-flaeche" href="https://betzkilian-dot.github.io/stroboskop/" target="_blank" rel="noopener" aria-labelledby="titel-werkzeug-stroboskop">
+<span class="kachel" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 130" role="img" aria-label="Waagerechter Wurf mit sechs Aufnahmen in gleichen Zeitabständen">
+<defs>
+<linearGradient id="st-rahmen" x2=".2" y2="1"><stop stop-color="#a0b7cb"/><stop offset=".5" stop-color="#546a85"/><stop offset="1" stop-color="#263b54"/></linearGradient>
+<linearGradient id="st-feld" x2=".7" y2="1"><stop stop-color="#243e5c"/><stop offset="1" stop-color="#0c1a31"/></linearGradient>
+<radialGradient id="st-ball" cx=".32" cy=".24" r=".78"><stop stop-color="#fff3ba"/><stop offset=".4" stop-color="#ffbe40"/><stop offset=".78" stop-color="#f8841c"/><stop offset="1" stop-color="#b64716"/></radialGradient>
+</defs>
+<rect x="13" y="9" width="174" height="112" rx="16" fill="url(#st-rahmen)" stroke="#354860" stroke-width="1.6"/>
+<rect x="18" y="14" width="164" height="102" rx="12" fill="url(#st-feld)" stroke="#172b42" stroke-width="2"/>
+<path d="M37 18V112M62.2 18V112M87.4 18V112M112.6 18V112M137.8 18V112M163 18V112M22 30H178M22 52.5H178M22 75H178M22 97.5H178" stroke="#bce3ff" opacity=".15"/>
+<circle cx="37" cy="30" r="9.3" fill="url(#st-ball)" opacity="0.52"/><circle cx="62.2" cy="32.7" r="9.3" fill="url(#st-ball)" opacity="0.62"/><circle cx="87.4" cy="40.8" r="9.3" fill="url(#st-ball)" opacity="0.71"/><circle cx="112.6" cy="54.3" r="9.3" fill="url(#st-ball)" opacity="0.81"/><circle cx="137.8" cy="73.2" r="9.3" fill="url(#st-ball)" opacity="0.9"/><circle cx="163" cy="97.5" r="9.3" fill="url(#st-ball)" opacity="1"/>
+
+</svg></span>
+<span class="info"><span class="meta"><span>Werkzeug</span></span>
+<span class="tt" id="titel-werkzeug-stroboskop">Stroboskop-App</span>
+<span class="karte-hinweis" aria-hidden="true">Öffnen ↗</span></span>
+</a>
+</article>
+</div>
+<div id="leer-hinweis" class="glas" hidden>
+<p>Keine Versuche für diese Auswahl</p>
+<button type="button" class="knopf primaer" id="filter-zuruecksetzen">Filter zurücksetzen</button>
+</div>
+<footer class="fuss"><span id="stand">Stand: 24.12.2026</span></footer>
+</main>
+</div>
+
+<div id="schleier" hidden></div>
+<section id="blatt" class="glas" role="dialog" aria-modal="true" aria-labelledby="blatt-titel" aria-describedby="blatt-text" tabindex="-1" hidden>
+<div class="griff" aria-hidden="true"></div>
+<div class="blatt-kopf">
+<div class="mini" aria-hidden="true"><svg viewBox="0 0 200 130" focusable="false"><use width="200" height="130"/></svg></div>
+<div class="blatt-titelblock"><p class="meta" id="blatt-meta"></p><h2 id="blatt-titel"></h2></div>
+<button type="button" class="zu glas2" id="blatt-zu" aria-label="Schließen">✕</button>
+</div>
+<p class="kurztext" id="blatt-text"></p>
+<div class="segment glas2" id="blatt-niveau" role="group" aria-label="Niveau" hidden></div>
+<div class="aktionen" id="blatt-aktionen"></div>
+</section>
+
+<dialog id="anmelde-dialog" class="glas" aria-labelledby="anmelde-titel">
+<form id="anmelde-formular" novalidate>
+<h2 id="anmelde-titel">Anmeldung für Lehrkräfte</h2>
+<label>Passwort
+<input type="password" id="passwort" name="passwort" autocomplete="current-password" required>
+</label>
+<label class="haken"><input type="checkbox" id="angemeldet-bleiben" checked> Auf diesem Gerät angemeldet bleiben</label>
+<p id="anmelde-meldung" role="alert"></p>
+<div class="dialog-knoepfe">
+<button type="button" class="knopf" id="anmelden-abbrechen">Abbrechen</button>
+<button type="submit" class="knopf primaer" id="anmelden-los">Anmelden</button>
+</div>
+</form>
+</dialog>
+
+<div id="qr-ebene" role="dialog" aria-modal="true" aria-labelledby="qr-titel" tabindex="-1" hidden>
+<div class="qr-code"></div>
+<p id="qr-titel"></p>
+<p class="qr-adresse"></p>
+<p class="qr-hinweis">Tippen oder Esc zum Schließen</p>
+</div>
+
+<script type="application/json" id="katalog">{"basisAdresse":"https://betzkilian-dot.github.io/physik-simulationen/","salz":"7FvxuN7Mpb7g6vfmHyjWbg==","iterationen":600000,"stand":"2026-12-24","werkzeuge":[{"id":"stroboskop","titel":"Stroboskop-App","kurztext":"Erstellt Stroboskopbilder aus eigenen Videos direkt auf dem iPad.","adresse":"https://betzkilian-dot.github.io/stroboskop/"}],"versuche":[{"id":"rc-kreis","titel":"RC-Kreis","kurztext":"Laden und entladen Sie einen Kondensator. Messen Sie beide Spannungen am Oszilloskop und bestimmen Sie die Ladung aus der Stromkurve.","jahrgang":["Ph 12"],"thema":"Kondensator und Zeitkonstante","niveau":["eA","gA"],"marke":"neu","simulationen":[{"label":"Simulation","href":"sim/rc-kreis.html","qr":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 41 41\" shape-rendering=\"crispEdges\"><path fill=\"none\" d=\"M0 0h41v41H0z\"/><path stroke=\"currentColor\" d=\"M2 2.5h7m2 0h1m3 0h1m1 0h2m5 0h2m1 0h1m2 0h1m1 0h7M2 3.5h1m5 0h1m3 0h4m1 0h2m1 0h1m1 0h2m2 0h1m2 0h1m2 0h1m5 0h1M2 4.5h1m1 0h3m1 0h1m1 0h3m2 0h1m1 0h1m2 0h1m2 0h2m1 0h1m1 0h1m3 0h1m1 0h3m1 0h1M2 5.5h1m1 0h3m1 0h1m1 0h3m2 0h2m1 0h2m2 0h1m1 0h6m2 0h1m1 0h3m1 0h1M2 6.5h1m1 0h3m1 0h1m1 0h3m2 0h1m2 0h8m4 0h1m1 0h1m1 0h3m1 0h1M2 7.5h1m5 0h1m1 0h5m2 0h3m2 0h3m2 0h1m1 0h1m2 0h1m5 0h1M2 8.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M10 9.5h1m2 0h1m3 0h7m1 0h1m2 0h3M2 10.5h1m1 0h5m2 0h1m1 0h2m1 0h3m2 0h1m2 0h1m1 0h2m2 0h1m1 0h5M2 11.5h3m1 0h1m2 0h1m2 0h2m3 0h1m1 0h2m1 0h2m1 0h1m4 0h1m2 0h1m2 0h2M2 12.5h2m1 0h2m1 0h1m1 0h1m4 0h4m1 0h2m1 0h2m1 0h1m2 0h2m1 0h2m1 0h1m1 0h2M3 13.5h5m1 0h1m4 0h4m2 0h4m1 0h1m2 0h1m1 0h1m2 0h1m4 0h1M4 14.5h1m3 0h1m1 0h5m2 0h1m1 0h1m1 0h1m2 0h5m2 0h2m1 0h5M5 15.5h1m1 0h1m1 0h2m1 0h1m1 0h2m2 0h1m2 0h1m3 0h1m1 0h1m2 0h1m2 0h1M2 16.5h1m3 0h1m1 0h1m4 0h2m2 0h2m1 0h1m1 0h3m1 0h1m1 0h4m1 0h3m1 0h2M2 17.5h1m2 0h2m2 0h3m2 0h2m5 0h5m2 0h2m3 0h2m2 0h2M4 18.5h10m1 0h1m1 0h1m2 0h3m1 0h5m3 0h1m1 0h1m1 0h3M2 19.5h1m1 0h1m1 0h2m7 0h5m5 0h3m5 0h1m1 0h1m1 0h1M2 20.5h1m1 0h2m1 0h5m2 0h2m4 0h1m1 0h2m3 0h6m1 0h1m2 0h2M3 21.5h3m1 0h1m2 0h2m2 0h1m3 0h1m4 0h1m1 0h2m2 0h6m3 0h1M3 22.5h1m1 0h1m2 0h1m1 0h1m1 0h1m1 0h1m3 0h2m4 0h1m1 0h2m3 0h2m1 0h1m1 0h1M2 23.5h2m1 0h2m2 0h4m3 0h1m1 0h2m1 0h2m1 0h4m2 0h2m3 0h1m1 0h1M2 24.5h1m1 0h1m3 0h1m1 0h1m1 0h2m1 0h5m2 0h3m1 0h2m1 0h3m1 0h3m1 0h2M2 25.5h2m1 0h1m5 0h1m5 0h4m2 0h1m4 0h1m2 0h1m1 0h2m2 0h2M2 26.5h3m1 0h3m1 0h3m1 0h3m1 0h1m2 0h1m1 0h1m3 0h2m2 0h2m1 0h1m1 0h2M2 27.5h3m1 0h2m2 0h3m1 0h2m1 0h1m2 0h1m1 0h2m1 0h1m1 0h2m1 0h2m1 0h1M2 28.5h1m1 0h6m1 0h2m1 0h2m1 0h5m1 0h2m3 0h8m1 0h2M2 29.5h1m1 0h2m1 0h1m1 0h1m1 0h5m1 0h1m3 0h4m1 0h1m1 0h2m2 0h3M2 30.5h1m1 0h1m3 0h2m2 0h2m1 0h1m1 0h1m1 0h1m1 0h1m2 0h2m1 0h2m1 0h9M10 31.5h2m1 0h2m1 0h1m3 0h3m2 0h1m3 0h2m3 0h2M2 32.5h7m3 0h1m2 0h1m1 0h2m1 0h1m3 0h1m2 0h1m2 0h1m1 0h1m1 0h1m1 0h3M2 33.5h1m5 0h1m1 0h1m2 0h1m2 0h1m4 0h2m2 0h1m4 0h1m3 0h2m1 0h2M2 34.5h1m1 0h3m1 0h1m1 0h4m2 0h1m3 0h15m1 0h1M2 35.5h1m1 0h3m1 0h1m1 0h2m2 0h1m2 0h3m3 0h1m1 0h1m3 0h4m1 0h3m1 0h1M2 36.5h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h2m4 0h1m1 0h1m5 0h4m5 0h2M2 37.5h1m5 0h1m3 0h3m1 0h1m1 0h1m4 0h1m5 0h2m1 0h1m1 0h1m3 0h1M2 38.5h7m1 0h1m1 0h1m1 0h3m2 0h1m6 0h3m2 0h1m2 0h5\"/><\/svg>\n"}],"arbeitsblaetter":[{"label":"Arbeitsblatt eA","dateien":[{"name":"rc-kreis-ea.pdf","href":"ab/rc-kreis-ea.pdf"},{"name":"rc-kreis-ea-hilfen.pdf","href":"ab/rc-kreis-ea-hilfen.pdf"}],"niveau":"eA"},{"label":"Arbeitsblatt gA","dateien":[{"name":"rc-kreis-ga.pdf","href":"ab/rc-kreis-ga.pdf"},{"name":"rc-kreis-ga-hilfen.pdf","href":"ab/rc-kreis-ga-hilfen.pdf"}],"niveau":"gA"}]},{"id":"elektronenablenkroehre","titel":"Elektronenablenkröhre","kurztext":"Elektronen fliegen durch das elektrische Feld eines Plattenkondensators und werden auf einer Parabelbahn abgelenkt.","jahrgang":["Ph 12"],"thema":"Elektrisches Feld","niveau":["eA","gA"],"marke":"neu","simulationen":[{"label":"eA","href":"sim/elektronenablenkroehre.html","qr":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 41 41\" shape-rendering=\"crispEdges\"><path fill=\"none\" d=\"M0 0h41v41H0z\"/><path stroke=\"currentColor\" d=\"M2 2.5h7m2 0h8m1 0h3m2 0h1m1 0h1m2 0h1m1 0h7M2 3.5h1m5 0h1m2 0h1m3 0h4m1 0h1m1 0h2m2 0h1m2 0h2m1 0h1m5 0h1M2 4.5h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h3m3 0h1m1 0h4m2 0h3m1 0h1m1 0h3m1 0h1M2 5.5h1m1 0h3m1 0h1m1 0h1m1 0h2m2 0h1m2 0h1m2 0h1m1 0h6m2 0h1m1 0h3m1 0h1M2 6.5h1m1 0h3m1 0h1m1 0h2m3 0h11m1 0h1m2 0h1m1 0h1m1 0h3m1 0h1M2 7.5h1m5 0h1m1 0h3m1 0h2m1 0h2m1 0h1m1 0h2m4 0h2m2 0h1m5 0h1M2 8.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M10 9.5h2m1 0h2m1 0h1m3 0h6m3 0h2M2 10.5h1m1 0h5m2 0h3m1 0h1m3 0h1m1 0h1m2 0h1m1 0h3m3 0h5M3 11.5h2m1 0h2m5 0h5m1 0h1m1 0h3m1 0h1m4 0h1m2 0h1m2 0h2M3 12.5h1m3 0h2m2 0h1m2 0h1m1 0h2m2 0h1m1 0h3m4 0h2m1 0h2m1 0h1m1 0h2M2 13.5h3m2 0h1m2 0h1m1 0h7m1 0h4m4 0h1m1 0h1m2 0h1m4 0h1M3 14.5h1m1 0h6m2 0h1m2 0h1m2 0h1m1 0h1m2 0h1m1 0h3m2 0h2m1 0h5M2 15.5h1m2 0h3m3 0h2m1 0h1m3 0h1m2 0h1m1 0h1m1 0h1m4 0h1m2 0h1M2 16.5h3m2 0h2m1 0h2m1 0h2m2 0h4m1 0h1m3 0h1m1 0h4m1 0h3m1 0h2M3 17.5h1m1 0h2m2 0h2m1 0h4m4 0h4m1 0h1m2 0h2m3 0h2m2 0h2M6 18.5h1m1 0h1m1 0h3m3 0h2m1 0h1m1 0h1m2 0h5m3 0h1m1 0h1m1 0h3M2 19.5h3m2 0h1m2 0h3m2 0h1m2 0h5m2 0h1m1 0h1m5 0h1m1 0h1m1 0h1M4 20.5h1m3 0h1m1 0h2m3 0h1m1 0h2m1 0h1m2 0h1m2 0h7m1 0h1m2 0h2M2 21.5h1m1 0h4m3 0h1m1 0h6m2 0h1m1 0h1m1 0h1m3 0h6m3 0h1M3 22.5h1m3 0h5m1 0h1m1 0h1m2 0h2m4 0h4m3 0h2m1 0h1m1 0h1M2 23.5h2m3 0h1m1 0h1m1 0h1m1 0h1m1 0h2m1 0h1m2 0h2m1 0h4m2 0h2m3 0h1m1 0h1M2 24.5h2m2 0h1m1 0h1m1 0h1m1 0h1m2 0h1m1 0h2m3 0h3m1 0h2m1 0h3m1 0h3m1 0h2M2 25.5h3m1 0h2m3 0h1m2 0h5m4 0h1m4 0h1m2 0h1m1 0h2m2 0h2M2 26.5h3m3 0h2m4 0h1m1 0h1m2 0h4m1 0h1m1 0h3m2 0h2m1 0h1m1 0h2M2 27.5h4m1 0h1m1 0h3m2 0h1m1 0h1m1 0h1m1 0h4m1 0h1m1 0h2m1 0h2m1 0h1M2 28.5h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2m1 0h2m1 0h3m3 0h8m1 0h2M2 29.5h1m3 0h1m2 0h1m4 0h2m1 0h2m2 0h1m1 0h3m2 0h2m2 0h3m3 0h1M2 30.5h1m1 0h3m1 0h1m1 0h2m1 0h5m1 0h1m1 0h1m2 0h2m1 0h2m1 0h9M10 31.5h1m1 0h1m1 0h1m1 0h1m2 0h5m1 0h1m3 0h2m3 0h2M2 32.5h7m3 0h8m3 0h2m3 0h1m1 0h1m1 0h1m1 0h1m1 0h3M2 33.5h1m5 0h1m1 0h1m1 0h1m2 0h1m4 0h6m4 0h1m3 0h2m1 0h2M2 34.5h1m1 0h3m1 0h1m1 0h3m2 0h2m1 0h2m1 0h1m2 0h11m1 0h1M2 35.5h1m1 0h3m1 0h1m1 0h5m3 0h6m1 0h1m2 0h5m1 0h5M2 36.5h1m1 0h3m1 0h1m1 0h1m5 0h2m2 0h1m5 0h1m1 0h4m5 0h2M2 37.5h1m5 0h1m2 0h1m5 0h1m3 0h3m1 0h2m2 0h2m1 0h1m1 0h1m3 0h1M2 38.5h7m1 0h2m1 0h2m1 0h1m2 0h1m1 0h1m4 0h3m2 0h1m2 0h5\"/><\/svg>\n","niveau":"eA"},{"label":"gA","href":"sim/elektronenablenkroehre-ga.html","qr":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 45 45\" shape-rendering=\"crispEdges\"><path fill=\"none\" d=\"M0 0h45v45H0z\"/><path stroke=\"currentColor\" d=\"M2 2.5h7m1 0h1m4 0h1m2 0h2m1 0h3m1 0h1m1 0h1m2 0h1m2 0h2m1 0h7M2 3.5h1m5 0h1m1 0h3m1 0h2m1 0h1m2 0h1m1 0h1m2 0h1m1 0h1m3 0h1m2 0h1m1 0h1m5 0h1M2 4.5h1m1 0h3m1 0h1m2 0h3m1 0h2m1 0h2m1 0h1m3 0h2m2 0h1m2 0h3m1 0h1m1 0h3m1 0h1M2 5.5h1m1 0h3m1 0h1m1 0h2m1 0h2m1 0h3m2 0h1m1 0h1m1 0h2m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h3m1 0h1M2 6.5h1m1 0h3m1 0h1m2 0h5m3 0h1m1 0h1m1 0h2m1 0h8m2 0h1m1 0h3m1 0h1M2 7.5h1m5 0h1m3 0h1m2 0h1m2 0h4m5 0h1m3 0h1m1 0h1m2 0h1m5 0h1M2 8.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M10 9.5h1m3 0h2m2 0h4m2 0h3m3 0h2m2 0h1M2 10.5h1m1 0h2m1 0h3m2 0h1m2 0h1m1 0h1m1 0h2m2 0h1m1 0h1m2 0h5m3 0h1m2 0h1m1 0h2M3 11.5h2m1 0h2m2 0h2m1 0h6m1 0h4m1 0h2m3 0h9m1 0h3M3 12.5h1m1 0h1m1 0h3m3 0h2m3 0h3m1 0h1m2 0h1m1 0h2m1 0h2m3 0h1m4 0h2M5 13.5h1m1 0h1m1 0h2m1 0h1m1 0h1m5 0h1m1 0h1m2 0h6m1 0h1m1 0h1m1 0h2m3 0h1M7 14.5h3m2 0h4m1 0h1m1 0h1m1 0h2m1 0h5m1 0h2m1 0h1m5 0h2M4 15.5h1m1 0h1m2 0h1m1 0h1m1 0h5m1 0h1m2 0h5m1 0h1m2 0h2m3 0h1m2 0h2m1 0h1M2 16.5h2m3 0h2m1 0h3m1 0h1m2 0h3m1 0h5m1 0h1m3 0h1m4 0h2m3 0h2M2 17.5h3m2 0h1m3 0h4m5 0h1m2 0h3m2 0h2m2 0h3m1 0h1m2 0h1m2 0h1M5 18.5h2m1 0h3m2 0h4m3 0h1m1 0h3m2 0h1m4 0h2m4 0h1M2 19.5h2m1 0h2m4 0h2m4 0h2m3 0h2m1 0h3m1 0h1m1 0h1m2 0h2m1 0h1m1 0h3M2 20.5h1m1 0h3m1 0h2m2 0h2m2 0h2m2 0h1m1 0h1m1 0h1m4 0h3m2 0h1m1 0h1m1 0h2M3 21.5h1m2 0h1m2 0h1m1 0h2m2 0h3m1 0h2m2 0h1m1 0h2m3 0h1m2 0h5m1 0h2M2 22.5h5m1 0h1m2 0h3m2 0h3m2 0h1m5 0h1m2 0h1m1 0h1m3 0h5M2 23.5h1m1 0h3m2 0h2m3 0h1m2 0h1m1 0h1m1 0h3m1 0h1m1 0h2m3 0h7m2 0h2M2 24.5h1m4 0h4m5 0h1m1 0h2m4 0h3m3 0h3m1 0h4m1 0h3M2 25.5h1m2 0h1m3 0h1m1 0h2m2 0h1m4 0h1m1 0h1m1 0h1m1 0h2m1 0h2m1 0h2m2 0h1m1 0h2m1 0h1M3 26.5h7m4 0h1m1 0h1m1 0h2m1 0h1m2 0h1m1 0h3m2 0h1m8 0h1M2 27.5h6m1 0h1m2 0h1m2 0h1m1 0h2m1 0h3m3 0h9m1 0h1m2 0h2m1 0h1M3 28.5h1m2 0h1m1 0h1m1 0h3m1 0h3m1 0h4m4 0h2m2 0h2m1 0h3m1 0h3m1 0h2M3 29.5h3m3 0h1m2 0h1m1 0h1m5 0h1m1 0h2m2 0h1m1 0h1m4 0h2m2 0h1m1 0h1M2 30.5h1m1 0h1m1 0h1m1 0h2m3 0h1m2 0h1m5 0h6m1 0h1m2 0h4m1 0h3m1 0h2M5 31.5h3m1 0h2m1 0h2m1 0h1m1 0h1m3 0h2m1 0h1m2 0h1m3 0h1m1 0h1m3 0h1m1 0h1m1 0h1M2 32.5h1m3 0h1m1 0h1m1 0h1m1 0h1m2 0h1m1 0h1m3 0h1m5 0h1m3 0h1m3 0h2m3 0h1M5 33.5h3m1 0h1m5 0h1m1 0h1m1 0h3m3 0h1m2 0h5m3 0h1m1 0h1m1 0h3M3 34.5h3m1 0h3m1 0h2m3 0h1m1 0h2m3 0h1m4 0h5m1 0h8M10 35.5h1m1 0h1m1 0h1m2 0h1m1 0h5m1 0h1m1 0h1m2 0h1m1 0h1m1 0h1m3 0h5M2 36.5h7m1 0h1m1 0h2m1 0h1m1 0h1m2 0h1m4 0h1m1 0h1m3 0h1m1 0h2m1 0h1m1 0h4M2 37.5h1m5 0h1m1 0h1m4 0h2m1 0h2m2 0h1m3 0h1m2 0h1m2 0h1m1 0h1m3 0h2m2 0h1M2 38.5h1m1 0h3m1 0h1m4 0h1m2 0h1m1 0h1m2 0h1m1 0h1m1 0h1m2 0h1m3 0h1m1 0h5m1 0h1M2 39.5h1m1 0h3m1 0h1m1 0h3m6 0h1m1 0h1m1 0h2m1 0h9m3 0h2m1 0h1M2 40.5h1m1 0h3m1 0h1m1 0h1m2 0h3m4 0h4m2 0h2m4 0h1m4 0h1m1 0h4M2 41.5h1m5 0h1m3 0h1m2 0h5m3 0h2m3 0h2m2 0h3m1 0h1m1 0h2m1 0h1M2 42.5h7m1 0h1m2 0h1m1 0h5m1 0h1m1 0h2m2 0h1m1 0h2m1 0h5m4 0h1\"/><\/svg>\n","niveau":"gA"}],"arbeitsblaetter":[{"label":"Arbeitsblatt eA","dateien":[{"name":"elektronenablenkroehre-ea.pdf","href":"ab/elektronenablenkroehre-ea.pdf"},{"name":"elektronenablenkroehre-ea-hilfen.pdf","href":"ab/elektronenablenkroehre-ea-hilfen.pdf"}],"niveau":"eA"},{"label":"Arbeitsblatt gA","dateien":[{"name":"elektronenablenkroehre-ga.pdf","href":"ab/elektronenablenkroehre-ga.pdf"},{"name":"elektronenablenkroehre-ga-hilfen.pdf","href":"ab/elektronenablenkroehre-ga-hilfen.pdf"}],"niveau":"gA"}]},{"id":"fadenstrahlrohr","titel":"Fadenstrahlrohr","kurztext":"Wie schwer ist ein Elektron? Vermessen Sie die Kreisbahn im Magnetfeld zweier Helmholtzspulen.","jahrgang":["Ph 12"],"thema":"Magnetisches Feld","niveau":["eA"],"marke":"neu","simulationen":[{"label":"Simulation","href":"sim/fadenstrahlrohr.html","qr":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 41 41\" shape-rendering=\"crispEdges\"><path fill=\"none\" d=\"M0 0h41v41H0z\"/><path stroke=\"currentColor\" d=\"M2 2.5h7m3 0h2m3 0h2m1 0h3m2 0h1m1 0h1m2 0h1m1 0h7M2 3.5h1m5 0h1m2 0h3m1 0h1m1 0h1m2 0h1m1 0h2m2 0h1m2 0h1m2 0h1m5 0h1M2 4.5h1m1 0h3m1 0h1m1 0h2m1 0h1m4 0h1m1 0h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h1m1 0h3m1 0h1M2 5.5h1m1 0h3m1 0h1m1 0h2m1 0h1m1 0h2m1 0h2m1 0h2m1 0h6m2 0h1m1 0h3m1 0h1M2 6.5h1m1 0h3m1 0h1m1 0h2m3 0h2m1 0h5m1 0h2m4 0h1m1 0h1m1 0h3m1 0h1M2 7.5h1m5 0h1m1 0h1m2 0h1m1 0h1m2 0h1m3 0h3m4 0h1m2 0h1m5 0h1M2 8.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M10 9.5h2m5 0h2m1 0h4m1 0h1m2 0h3M2 10.5h1m1 0h5m2 0h2m2 0h3m2 0h2m2 0h1m1 0h3m3 0h5M3 11.5h1m1 0h3m2 0h2m2 0h1m1 0h10m4 0h1m2 0h1m2 0h2M5 12.5h1m1 0h7m6 0h1m2 0h2m4 0h2m1 0h2m1 0h1m1 0h2M2 13.5h6m1 0h1m3 0h2m3 0h1m1 0h1m1 0h2m2 0h1m1 0h1m1 0h1m2 0h1m4 0h1M3 14.5h1m1 0h2m1 0h2m1 0h1m3 0h2m2 0h1m4 0h1m1 0h3m2 0h2m1 0h5M2 15.5h1m2 0h3m1 0h2m1 0h2m1 0h1m2 0h2m1 0h1m1 0h1m1 0h1m4 0h1m2 0h1M3 16.5h1m2 0h7m2 0h5m2 0h1m3 0h1m1 0h4m1 0h3m1 0h2M2 17.5h2m5 0h1m4 0h2m3 0h5m1 0h1m3 0h1m3 0h2m2 0h2M3 18.5h1m1 0h4m2 0h2m4 0h2m2 0h2m1 0h5m3 0h1m1 0h1m1 0h3M4 19.5h1m1 0h2m1 0h1m2 0h6m1 0h4m2 0h1m1 0h1m5 0h1m1 0h1m1 0h1M2 20.5h1m1 0h1m1 0h3m3 0h1m1 0h2m1 0h2m1 0h1m2 0h1m2 0h7m1 0h1m2 0h2M2 21.5h1m1 0h2m1 0h1m2 0h1m2 0h2m1 0h2m5 0h1m1 0h2m2 0h6m3 0h1M2 22.5h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h1m1 0h4m1 0h1m2 0h1m1 0h2m3 0h2m1 0h1m1 0h1M2 23.5h2m1 0h2m2 0h1m2 0h2m1 0h1m2 0h1m2 0h2m1 0h3m3 0h2m3 0h1m1 0h1M2 24.5h1m1 0h1m2 0h5m1 0h2m2 0h2m1 0h1m1 0h1m1 0h1m1 0h1m1 0h4m1 0h3m1 0h2M3 25.5h1m2 0h1m10 0h2m4 0h2m3 0h1m2 0h1m1 0h2m2 0h2M2 26.5h1m2 0h1m2 0h2m3 0h1m2 0h1m3 0h2m2 0h1m2 0h2m2 0h2m1 0h1m1 0h2M2 27.5h2m1 0h1m1 0h1m1 0h1m2 0h1m1 0h1m1 0h3m2 0h3m1 0h1m1 0h1m2 0h2m1 0h1M2 28.5h1m3 0h3m1 0h1m2 0h4m2 0h2m2 0h2m1 0h1m1 0h8m1 0h2M2 29.5h1m2 0h1m1 0h1m1 0h1m1 0h2m1 0h1m3 0h1m2 0h4m3 0h2m2 0h3m2 0h2M2 30.5h1m1 0h2m2 0h1m1 0h1m2 0h1m5 0h1m1 0h1m2 0h1m2 0h2m1 0h8M10 31.5h2m2 0h1m4 0h4m2 0h1m1 0h1m1 0h2m3 0h2M2 32.5h7m2 0h1m1 0h3m1 0h3m3 0h1m3 0h2m1 0h1m1 0h1m1 0h1m1 0h3M2 33.5h1m5 0h1m1 0h1m2 0h2m1 0h1m2 0h5m1 0h1m4 0h1m3 0h2m1 0h2M2 34.5h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h1m3 0h1m2 0h1m2 0h2m1 0h8m1 0h1M2 35.5h1m1 0h3m1 0h1m1 0h2m1 0h1m1 0h1m1 0h1m1 0h3m1 0h3m2 0h5m1 0h3m1 0h1M2 36.5h1m1 0h3m1 0h1m1 0h5m1 0h3m1 0h1m7 0h4m5 0h2M2 37.5h1m5 0h1m2 0h1m2 0h1m2 0h1m3 0h1m1 0h1m1 0h2m2 0h2m1 0h1m1 0h1m3 0h1M2 38.5h7m1 0h1m1 0h2m1 0h1m1 0h1m1 0h1m6 0h3m2 0h1m2 0h5\"/><\/svg>\n"}],"arbeitsblaetter":[{"label":"Arbeitsblatt eA","dateien":[{"name":"fadenstrahlrohr-ea.pdf","href":"ab/fadenstrahlrohr-ea.pdf"},{"name":"fadenstrahlrohr-ea-hilfen.pdf","href":"ab/fadenstrahlrohr-ea-hilfen.pdf"}],"niveau":"eA"}]},{"id":"elektronenbeugung","titel":"Elektronenbeugung","kurztext":"Elektronen erzeugen auf dem Leuchtschirm Ringe wie eine Welle. Messen Sie die Ringdurchmesser und bestimmen Sie Wellenlänge und Planck’sche Konstante.","jahrgang":["Ph 13"],"thema":"Quantenphysik","niveau":["eA","gA"],"marke":"neu","simulationen":[{"label":"Simulation","href":"sim/elektronenbeugung.html","qr":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 41 41\" shape-rendering=\"crispEdges\"><path fill=\"none\" d=\"M0 0h41v41H0z\"/><path stroke=\"currentColor\" d=\"M2 2.5h7m2 0h1m4 0h2m3 0h2m2 0h1m1 0h1m2 0h1m1 0h7M2 3.5h1m5 0h1m3 0h2m1 0h2m1 0h1m1 0h1m2 0h1m2 0h1m2 0h2m1 0h1m5 0h1M2 4.5h1m1 0h3m1 0h1m1 0h1m1 0h5m3 0h1m2 0h3m2 0h3m1 0h1m1 0h3m1 0h1M2 5.5h1m1 0h3m1 0h1m1 0h2m1 0h1m2 0h2m1 0h1m1 0h2m1 0h6m2 0h1m1 0h3m1 0h1M2 6.5h1m1 0h3m1 0h1m1 0h1m1 0h1m7 0h6m1 0h1m2 0h1m1 0h1m1 0h3m1 0h1M2 7.5h1m5 0h1m1 0h1m1 0h2m8 0h1m5 0h2m2 0h1m5 0h1M2 8.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M10 9.5h1m2 0h1m6 0h4m1 0h1m3 0h2M2 10.5h1m1 0h5m2 0h1m2 0h4m1 0h1m1 0h1m2 0h1m1 0h3m3 0h5M2 11.5h3m1 0h1m3 0h1m1 0h1m3 0h8m1 0h1m4 0h1m2 0h1m2 0h2M7 12.5h4m4 0h1m4 0h1m2 0h2m4 0h2m1 0h2m1 0h1m1 0h2M2 13.5h3m4 0h2m1 0h1m1 0h1m1 0h1m1 0h1m1 0h4m4 0h1m1 0h1m2 0h1m4 0h1M6 14.5h3m2 0h1m1 0h2m4 0h1m1 0h1m2 0h1m1 0h3m2 0h2m1 0h5M2 15.5h1m2 0h3m6 0h3m1 0h2m1 0h1m1 0h1m1 0h1m4 0h1m2 0h1M3 16.5h1m2 0h3m3 0h7m3 0h3m1 0h1m1 0h4m1 0h3m1 0h2M2 17.5h1m1 0h1m10 0h1m5 0h5m2 0h2m3 0h2m2 0h2M3 18.5h3m1 0h2m3 0h1m1 0h6m1 0h1m2 0h5m3 0h1m1 0h1m1 0h3M3 19.5h2m2 0h1m2 0h1m1 0h1m1 0h2m1 0h1m1 0h3m2 0h2m1 0h1m5 0h1m1 0h1m1 0h1M3 20.5h1m2 0h3m1 0h3m1 0h1m1 0h3m1 0h1m1 0h2m2 0h7m1 0h1m2 0h2M2 21.5h3m4 0h2m1 0h1m4 0h1m3 0h3m1 0h1m3 0h6m3 0h1M5 22.5h1m2 0h6m1 0h5m4 0h4m3 0h2m1 0h1m1 0h1M3 23.5h1m2 0h2m8 0h1m1 0h2m1 0h7m2 0h2m3 0h1m1 0h1M2 24.5h2m2 0h1m1 0h6m3 0h2m3 0h3m1 0h2m1 0h3m1 0h3m1 0h2M3 25.5h1m3 0h1m2 0h4m1 0h1m1 0h2m1 0h1m2 0h2m3 0h1m2 0h1m1 0h2m2 0h2M2 26.5h1m1 0h2m1 0h2m1 0h1m3 0h3m3 0h2m2 0h1m1 0h3m2 0h2m1 0h1m1 0h2M2 27.5h1m2 0h1m1 0h1m1 0h3m3 0h4m1 0h4m1 0h1m1 0h2m1 0h2m1 0h1M2 28.5h1m1 0h1m2 0h3m1 0h3m1 0h2m2 0h2m2 0h2m3 0h8m1 0h2M2 29.5h1m1 0h4m2 0h2m1 0h3m2 0h1m2 0h5m2 0h2m2 0h3m2 0h1M2 30.5h1m2 0h5m4 0h3m2 0h1m1 0h1m2 0h2m1 0h2m1 0h8M10 31.5h3m1 0h2m3 0h5m1 0h1m3 0h2m3 0h2M2 32.5h7m3 0h1m1 0h2m1 0h3m4 0h1m3 0h1m1 0h1m1 0h1m1 0h1m1 0h3M2 33.5h1m5 0h1m1 0h1m2 0h1m5 0h7m4 0h1m3 0h2m1 0h2M2 34.5h1m1 0h3m1 0h1m1 0h3m5 0h1m2 0h1m2 0h11m1 0h1M2 35.5h1m1 0h3m1 0h1m1 0h3m2 0h1m1 0h1m1 0h7m2 0h5m1 0h3m1 0h1M2 36.5h1m1 0h3m1 0h1m1 0h1m2 0h1m1 0h4m1 0h1m1 0h1m3 0h1m1 0h4m5 0h2M2 37.5h1m5 0h1m3 0h3m1 0h2m4 0h2m1 0h2m2 0h2m1 0h1m1 0h1m3 0h1M2 38.5h7m1 0h4m2 0h2m1 0h1m6 0h3m2 0h1m2 0h5\"/><\/svg>\n"}],"arbeitsblaetter":[{"label":"Arbeitsblatt eA","dateien":[{"name":"elektronenbeugung-ea.pdf","href":"ab/elektronenbeugung-ea.pdf"},{"name":"elektronenbeugung-ea-hilfen.pdf","href":"ab/elektronenbeugung-ea-hilfen.pdf"}],"niveau":"eA"},{"label":"Arbeitsblatt gA","dateien":[{"name":"elektronenbeugung-ga.pdf","href":"ab/elektronenbeugung-ga.pdf"},{"name":"elektronenbeugung-ga-hilfen.pdf","href":"ab/elektronenbeugung-ga-hilfen.pdf"}],"niveau":"gA"}]},{"id":"photoeffekt","titel":"Photoeffekt","kurztext":"Wie groß ist das Planck’sche Wirkungsquantum? Messen Sie mit Gegenfeld oder Aufladung die Grenzspannung für mehrere Hg-Linien.","jahrgang":["Ph 13"],"thema":"Quantenphysik","niveau":["eA"],"marke":"neu","simulationen":[{"label":"Simulation","href":"sim/photoeffekt.html","qr":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 41 41\" shape-rendering=\"crispEdges\"><path fill=\"none\" d=\"M0 0h41v41H0z\"/><path stroke=\"currentColor\" d=\"M2 2.5h7m4 0h1m1 0h1m1 0h2m1 0h1m1 0h1m1 0h2m1 0h1m2 0h1m1 0h7M2 3.5h1m5 0h1m8 0h2m1 0h2m1 0h1m5 0h1m2 0h1m5 0h1M2 4.5h1m1 0h3m1 0h1m1 0h1m2 0h1m2 0h1m1 0h1m1 0h7m1 0h2m2 0h1m1 0h3m1 0h1M2 5.5h1m1 0h3m1 0h1m1 0h1m1 0h1m5 0h2m1 0h2m1 0h6m2 0h1m1 0h3m1 0h1M2 6.5h1m1 0h3m1 0h1m1 0h3m3 0h3m1 0h6m1 0h1m2 0h1m1 0h1m1 0h3m1 0h1M2 7.5h1m5 0h1m1 0h1m2 0h1m2 0h3m1 0h1m1 0h3m4 0h1m2 0h1m5 0h1M2 8.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M10 9.5h1m3 0h1m6 0h3m1 0h1m3 0h2M2 10.5h1m1 0h5m2 0h1m2 0h1m5 0h3m3 0h3m1 0h1m1 0h5M5 11.5h2m3 0h1m1 0h1m3 0h4m3 0h1m1 0h1m4 0h1m2 0h1m2 0h2M4 12.5h1m1 0h3m6 0h2m3 0h1m1 0h3m4 0h2m1 0h2m1 0h1m1 0h2M2 13.5h1m2 0h1m3 0h5m1 0h1m2 0h1m1 0h1m2 0h1m4 0h1m1 0h1m2 0h1m4 0h1M6 14.5h1m1 0h1m3 0h2m5 0h1m4 0h1m1 0h3m2 0h2m1 0h5M2 15.5h3m2 0h1m1 0h1m1 0h1m2 0h1m3 0h2m1 0h1m3 0h1m1 0h1m2 0h1m2 0h1M4 16.5h5m2 0h1m1 0h2m1 0h4m2 0h1m1 0h1m1 0h6m1 0h3m1 0h2M3 17.5h1m1 0h1m1 0h1m2 0h7m2 0h5m1 0h1m2 0h2m3 0h2m2 0h2M2 18.5h1m2 0h2m1 0h1m1 0h9m2 0h1m2 0h5m3 0h1m1 0h1m1 0h3M2 19.5h2m2 0h2m1 0h2m1 0h2m3 0h1m1 0h2m1 0h1m2 0h1m1 0h2m4 0h1m1 0h1m1 0h1M3 20.5h2m2 0h2m1 0h2m2 0h1m1 0h3m1 0h2m1 0h1m2 0h7m1 0h1m2 0h2M2 21.5h1m1 0h3m2 0h2m2 0h1m2 0h2m3 0h3m1 0h1m3 0h6m3 0h1M2 22.5h2m4 0h1m2 0h1m1 0h1m1 0h1m1 0h3m1 0h1m2 0h1m1 0h2m3 0h2m1 0h1m1 0h1M2 23.5h2m3 0h1m1 0h1m1 0h2m2 0h1m2 0h1m2 0h2m1 0h3m3 0h2m3 0h1m1 0h1M2 24.5h3m3 0h1m6 0h1m1 0h2m1 0h1m1 0h2m2 0h1m1 0h4m1 0h3m1 0h2M6 25.5h1m5 0h4m1 0h2m4 0h1m7 0h1m1 0h2m2 0h2M2 26.5h1m5 0h1m2 0h3m6 0h2m2 0h1m1 0h3m2 0h2m1 0h1m1 0h2M2 27.5h1m1 0h1m2 0h1m1 0h4m1 0h1m2 0h2m4 0h3m1 0h1m2 0h2m1 0h1M2 28.5h1m1 0h3m1 0h1m1 0h7m2 0h2m2 0h2m1 0h1m1 0h8m1 0h2M2 29.5h1m1 0h3m2 0h2m3 0h1m3 0h1m3 0h4m2 0h2m2 0h3m2 0h2M2 30.5h1m1 0h2m1 0h2m1 0h3m6 0h1m1 0h1m2 0h1m2 0h2m1 0h7M10 31.5h7m2 0h5m1 0h1m1 0h1m1 0h2m3 0h2M2 32.5h7m2 0h3m3 0h3m3 0h2m2 0h2m1 0h1m1 0h1m1 0h1m1 0h3M2 33.5h1m5 0h1m1 0h1m1 0h4m3 0h5m1 0h1m2 0h1m1 0h1m3 0h2m1 0h2M2 34.5h1m1 0h3m1 0h1m1 0h2m1 0h2m1 0h1m1 0h1m2 0h1m2 0h11m1 0h1M2 35.5h1m1 0h3m1 0h1m1 0h1m1 0h1m2 0h3m1 0h5m1 0h1m3 0h4m1 0h3m1 0h1M2 36.5h1m1 0h3m1 0h1m1 0h1m2 0h3m1 0h2m1 0h1m1 0h1m5 0h4m5 0h2M2 37.5h1m5 0h1m2 0h2m2 0h1m1 0h1m4 0h2m5 0h2m1 0h1m1 0h1m3 0h1M2 38.5h7m1 0h2m1 0h1m1 0h3m1 0h1m1 0h1m4 0h3m2 0h1m2 0h5\"/><\/svg>\n"}],"arbeitsblaetter":[{"label":"Arbeitsblatt eA","dateien":[{"name":"photoeffekt-ea.pdf","href":"ab/photoeffekt-ea.pdf"},{"name":"photoeffekt-ea-hilfen.pdf","href":"ab/photoeffekt-ea-hilfen.pdf"}],"niveau":"eA"}]},{"id":"1hz-schwingkreis","titel":"1-Hz-Schwingkreis","kurztext":"Ein Schwingkreis aus Kondensator und großer Spule schwingt so langsam, dass man Spannung und Strom mitverfolgen kann.","jahrgang":["Ph 12"],"thema":"Elektromagnetische Schwingungen","niveau":["eA","gA"],"marke":"neu","simulationen":[{"label":"Simulation","href":"sim/1hz-schwingkreis.html","qr":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 41 41\" shape-rendering=\"crispEdges\"><path fill=\"none\" d=\"M0 0h41v41H0z\"/><path stroke=\"currentColor\" d=\"M2 2.5h7m3 0h6m2 0h3m2 0h1m1 0h1m2 0h1m1 0h7M2 3.5h1m5 0h1m7 0h2m2 0h1m2 0h1m2 0h1m2 0h2m1 0h1m5 0h1M2 4.5h1m1 0h3m1 0h1m1 0h1m4 0h4m1 0h1m1 0h4m2 0h2m2 0h1m1 0h3m1 0h1M2 5.5h1m1 0h3m1 0h1m1 0h1m2 0h1m1 0h3m1 0h1m2 0h1m1 0h6m2 0h1m1 0h3m1 0h1M2 6.5h1m1 0h3m1 0h1m1 0h3m2 0h2m1 0h8m1 0h1m2 0h1m1 0h1m1 0h3m1 0h1M2 7.5h1m5 0h1m1 0h5m3 0h1m3 0h1m1 0h1m4 0h1m2 0h1m5 0h1M2 8.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M10 9.5h2m1 0h1m2 0h2m3 0h5m3 0h2M2 10.5h1m1 0h5m2 0h1m2 0h2m2 0h2m1 0h2m1 0h1m1 0h3m1 0h1m1 0h5M2 11.5h2m2 0h1m2 0h1m1 0h1m1 0h5m1 0h5m1 0h1m2 0h1m4 0h1m2 0h2M3 12.5h1m1 0h1m1 0h2m2 0h5m1 0h2m1 0h1m2 0h2m4 0h2m1 0h2m1 0h1m1 0h2M2 13.5h3m1 0h1m3 0h1m6 0h1m2 0h1m2 0h1m2 0h1m1 0h1m1 0h1m2 0h1m4 0h1M2 14.5h1m5 0h3m1 0h2m2 0h2m1 0h1m1 0h1m2 0h5m2 0h2m1 0h5M2 15.5h1m1 0h1m1 0h2m1 0h2m3 0h1m3 0h2m1 0h1m3 0h1m1 0h1m2 0h1m2 0h1M3 16.5h3m1 0h4m1 0h4m1 0h2m3 0h1m3 0h2m1 0h3m1 0h3m1 0h2M2 17.5h1m1 0h3m4 0h1m1 0h1m1 0h1m4 0h6m3 0h1m3 0h2m2 0h2M2 18.5h1m2 0h1m1 0h2m1 0h2m1 0h5m2 0h2m2 0h4m4 0h1m1 0h1m1 0h3M3 19.5h2m1 0h1m3 0h2m1 0h2m1 0h7m1 0h2m1 0h1m5 0h1m1 0h1m1 0h1M2 20.5h3m1 0h1m1 0h1m1 0h3m2 0h2m3 0h1m2 0h1m3 0h6m1 0h1m2 0h2M4 21.5h1m4 0h1m3 0h2m1 0h1m1 0h1m2 0h3m1 0h1m3 0h6m3 0h1M4 22.5h6m4 0h1m3 0h2m1 0h1m2 0h1m1 0h2m3 0h2m1 0h1m1 0h1M2 23.5h1m1 0h2m5 0h4m3 0h2m1 0h7m2 0h2m3 0h1m1 0h1M3 24.5h1m2 0h5m1 0h8m2 0h1m3 0h1m1 0h4m1 0h3m1 0h2M5 25.5h3m1 0h1m2 0h4m1 0h4m2 0h1m4 0h1m2 0h1m1 0h2m2 0h2M2 26.5h4m2 0h1m2 0h6m1 0h1m2 0h1m2 0h1m2 0h2m2 0h2m1 0h1m1 0h2M2 27.5h1m1 0h2m1 0h1m2 0h1m3 0h2m1 0h1m2 0h2m1 0h1m1 0h1m1 0h2m1 0h2m1 0h1M2 28.5h1m1 0h1m2 0h2m1 0h1m2 0h3m1 0h4m1 0h3m1 0h1m1 0h8m1 0h2M2 29.5h1m2 0h2m2 0h4m2 0h1m1 0h1m3 0h1m1 0h2m1 0h1m1 0h2m2 0h3M2 30.5h1m5 0h1m1 0h5m2 0h1m1 0h1m4 0h2m1 0h2m1 0h8M10 31.5h1m1 0h3m1 0h1m3 0h4m1 0h1m3 0h2m3 0h2M2 32.5h7m4 0h6m1 0h1m2 0h2m2 0h1m2 0h1m1 0h1m1 0h1m1 0h3M2 33.5h1m5 0h1m1 0h2m3 0h1m5 0h5m2 0h1m1 0h1m3 0h2m1 0h2M2 34.5h1m1 0h3m1 0h1m1 0h1m1 0h5m3 0h3m1 0h11m1 0h1M2 35.5h1m1 0h3m1 0h1m1 0h1m1 0h2m1 0h1m1 0h3m1 0h3m1 0h1m3 0h4m1 0h3m1 0h1M2 36.5h1m1 0h3m1 0h1m1 0h2m2 0h3m3 0h1m1 0h1m5 0h4m5 0h2M2 37.5h1m5 0h1m4 0h3m2 0h1m4 0h1m1 0h2m2 0h2m1 0h1m1 0h1m3 0h1M2 38.5h7m1 0h1m1 0h1m1 0h3m2 0h1m1 0h1m4 0h3m2 0h1m2 0h5\"/><\/svg>\n"}],"arbeitsblaetter":[{"label":"Arbeitsblatt eA","dateien":[{"name":"1hz-schwingkreis-ea.pdf","href":"ab/1hz-schwingkreis-ea.pdf"},{"name":"1hz-schwingkreis-ea-hilfen.pdf","href":"ab/1hz-schwingkreis-ea-hilfen.pdf"}],"niveau":"eA"},{"label":"Arbeitsblatt gA","dateien":[{"name":"1hz-schwingkreis-ga.pdf","href":"ab/1hz-schwingkreis-ga.pdf"},{"name":"1hz-schwingkreis-ga-hilfen.pdf","href":"ab/1hz-schwingkreis-ga-hilfen.pdf"}],"niveau":"gA"}]},{"id":"franck-hertz","titel":"Franck-Hertz-Versuch","kurztext":"Elektronen geben ihre Energie bei Stößen mit Quecksilberatomen nur in festen Portionen ab – die Maxima im Anodenstrom liegen in gleichen Abständen.","jahrgang":["Ph 13"],"thema":"Atomphysik","niveau":["eA","gA"],"marke":"neu","simulationen":[{"label":"Simulation","href":"sim/franck-hertz.html","qr":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 41 41\" shape-rendering=\"crispEdges\"><path fill=\"none\" d=\"M0 0h41v41H0z\"/><path stroke=\"currentColor\" d=\"M2 2.5h7m1 0h1m1 0h1m3 0h2m6 0h2m1 0h2m1 0h1m1 0h7M2 3.5h1m5 0h1m1 0h1m1 0h2m1 0h1m1 0h3m5 0h1m2 0h1m3 0h1m5 0h1M2 4.5h1m1 0h3m1 0h1m3 0h3m3 0h1m2 0h1m3 0h1m1 0h3m2 0h1m1 0h3m1 0h1M2 5.5h1m1 0h3m1 0h1m1 0h3m6 0h1m2 0h1m1 0h1m1 0h4m2 0h1m1 0h3m1 0h1M2 6.5h1m1 0h3m1 0h1m2 0h1m1 0h3m2 0h1m2 0h1m2 0h1m1 0h1m1 0h3m1 0h1m1 0h3m1 0h1M2 7.5h1m5 0h1m4 0h1m5 0h4m3 0h1m3 0h1m1 0h1m5 0h1M2 8.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M10 9.5h1m1 0h1m2 0h1m1 0h2m2 0h1m4 0h1m1 0h1m1 0h1M2 10.5h1m1 0h2m1 0h3m4 0h3m3 0h1m2 0h1m2 0h1m1 0h3m1 0h1m2 0h1m1 0h2M2 11.5h2m1 0h3m1 0h2m1 0h1m2 0h1m1 0h1m1 0h2m1 0h4m4 0h1m2 0h1m2 0h2M2 12.5h3m1 0h1m1 0h1m1 0h2m1 0h2m3 0h2m1 0h2m1 0h3m1 0h1m1 0h2m1 0h2M3 13.5h2m1 0h2m5 0h2m3 0h1m3 0h1m1 0h1m1 0h4m2 0h1m2 0h2M2 14.5h2m1 0h1m2 0h4m3 0h1m1 0h1m1 0h1m1 0h1m2 0h1m1 0h3m2 0h2m1 0h5M2 15.5h3m4 0h4m1 0h1m1 0h8m2 0h1m1 0h8m1 0h2M2 16.5h1m2 0h1m2 0h2m1 0h2m1 0h1m1 0h1m4 0h4m2 0h1m3 0h2m1 0h1m1 0h2M2 17.5h3m1 0h2m1 0h2m1 0h1m3 0h1m4 0h3m1 0h1m2 0h2m3 0h2m2 0h2M4 18.5h1m2 0h2m3 0h2m2 0h1m2 0h1m1 0h3m3 0h1m1 0h1m1 0h1m3 0h2M7 19.5h1m4 0h3m1 0h1m2 0h3m1 0h4m2 0h2m1 0h1m3 0h3M5 20.5h1m2 0h3m3 0h1m5 0h1m2 0h1m2 0h7m1 0h1m2 0h2M2 21.5h1m3 0h1m2 0h3m5 0h4m4 0h1m2 0h1m1 0h1m2 0h1m1 0h1m1 0h1M2 22.5h1m2 0h4m1 0h1m2 0h2m1 0h2m1 0h2m2 0h1m1 0h1m3 0h3m1 0h3m2 0h1M2 23.5h1m1 0h1m1 0h2m4 0h1m1 0h2m2 0h2m1 0h2m1 0h4m2 0h2m3 0h1m1 0h1M3 24.5h3m1 0h2m1 0h2m1 0h3m2 0h1m1 0h1m2 0h3m1 0h1m2 0h1m1 0h2M3 25.5h1m2 0h2m6 0h3m2 0h1m1 0h1m2 0h1m1 0h2m1 0h4m1 0h4M3 26.5h3m1 0h3m3 0h2m1 0h1m1 0h1m2 0h1m2 0h1m1 0h3m2 0h2m1 0h1m1 0h2M3 27.5h1m1 0h1m3 0h1m5 0h2m2 0h1m1 0h1m4 0h5m1 0h4m1 0h2M3 28.5h1m1 0h2m1 0h1m4 0h2m4 0h1m1 0h2m3 0h3m2 0h1m2 0h1m1 0h2M2 29.5h1m1 0h1m2 0h1m1 0h2m2 0h3m1 0h1m4 0h3m3 0h2m2 0h3M5 30.5h1m2 0h1m2 0h1m1 0h1m2 0h1m3 0h5m1 0h2m1 0h6m1 0h3M10 31.5h3m4 0h2m3 0h6m2 0h1m3 0h1m1 0h1m1 0h1M2 32.5h7m1 0h1m2 0h1m1 0h4m1 0h1m2 0h1m3 0h1m2 0h1m1 0h1m1 0h1m1 0h3M2 33.5h1m5 0h1m1 0h6m1 0h1m1 0h3m4 0h1m2 0h2m3 0h1M2 34.5h1m1 0h3m1 0h1m5 0h1m2 0h2m4 0h1m1 0h1m2 0h1m1 0h6m2 0h1M2 35.5h1m1 0h3m1 0h1m1 0h2m1 0h3m1 0h3m1 0h6m2 0h4m1 0h3m1 0h1M2 36.5h1m1 0h3m1 0h1m1 0h5m1 0h2m1 0h1m2 0h2m1 0h2m3 0h1m1 0h1m1 0h2M2 37.5h1m5 0h1m2 0h1m2 0h2m1 0h1m2 0h3m1 0h2m1 0h1m5 0h4M2 38.5h7m1 0h2m1 0h3m3 0h1m5 0h4m2 0h1m2 0h5\"/><\/svg>\n"}],"arbeitsblaetter":[{"label":"Arbeitsblatt eA","dateien":[{"name":"franck-hertz-ea.pdf","href":"ab/franck-hertz-ea.pdf"},{"name":"franck-hertz-ea-hilfen.pdf","href":"ab/franck-hertz-ea-hilfen.pdf"}],"niveau":"eA"},{"label":"Arbeitsblatt gA","dateien":[{"name":"franck-hertz-ga.pdf","href":"ab/franck-hertz-ga.pdf"},{"name":"franck-hertz-ga-hilfen.pdf","href":"ab/franck-hertz-ga-hilfen.pdf"}],"niveau":"gA"}]},{"id":"achterbahn","titel":"Achterbahn","kurztext":"Wie schnell ist der Wagen im Tal? Miss die Geschwindigkeit mit einer Lichtschranke und erkläre sie mit der Energieerhaltung.","jahrgang":["Ph 9"],"thema":"Mechanische Energie","niveau":[],"marke":"neu","simulationen":[{"label":"Simulation","href":"sim/achterbahn.html","qr":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 41 41\" shape-rendering=\"crispEdges\"><path fill=\"none\" d=\"M0 0h41v41H0z\"/><path stroke=\"currentColor\" d=\"M2 2.5h7m2 0h1m2 0h1m2 0h1m7 0h3m2 0h1m1 0h7M2 3.5h1m5 0h1m3 0h1m2 0h1m4 0h1m1 0h2m2 0h1m2 0h2m1 0h1m5 0h1M2 4.5h1m1 0h3m1 0h1m1 0h1m1 0h3m1 0h3m1 0h1m2 0h3m2 0h2m2 0h1m1 0h3m1 0h1M2 5.5h1m1 0h3m1 0h1m1 0h3m2 0h1m2 0h2m2 0h1m1 0h6m2 0h1m1 0h3m1 0h1M2 6.5h1m1 0h3m1 0h1m1 0h1m1 0h1m2 0h1m1 0h1m1 0h4m1 0h2m4 0h1m1 0h1m1 0h3m1 0h1M2 7.5h1m5 0h1m1 0h1m2 0h2m1 0h2m1 0h1m2 0h1m1 0h1m2 0h1m1 0h1m2 0h1m5 0h1M2 8.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M10 9.5h1m3 0h4m1 0h5m1 0h1m2 0h3M2 10.5h1m1 0h5m2 0h1m3 0h1m1 0h2m2 0h1m2 0h1m1 0h3m3 0h5M3 11.5h1m1 0h3m2 0h2m2 0h2m1 0h1m1 0h2m1 0h2m1 0h1m4 0h1m2 0h1m2 0h2M3 12.5h6m2 0h8m1 0h2m1 0h2m1 0h1m2 0h2m1 0h2m1 0h1m1 0h2M2 13.5h1m1 0h3m2 0h1m1 0h1m2 0h4m2 0h4m2 0h1m1 0h1m1 0h1m2 0h1m4 0h1M2 14.5h1m1 0h1m2 0h5m2 0h1m1 0h2m1 0h1m1 0h1m2 0h5m2 0h2m1 0h5M2 15.5h2m1 0h3m2 0h1m3 0h1m1 0h1m1 0h1m2 0h1m3 0h1m1 0h1m2 0h1m2 0h1M2 16.5h1m3 0h1m1 0h4m1 0h6m1 0h1m1 0h2m2 0h1m2 0h3m1 0h3m1 0h2M2 17.5h2m2 0h1m3 0h1m1 0h1m1 0h3m4 0h3m1 0h1m3 0h1m3 0h2m2 0h2M2 18.5h1m1 0h1m1 0h1m1 0h1m2 0h2m1 0h4m2 0h3m1 0h5m3 0h1m1 0h1m1 0h3M2 19.5h1m4 0h1m1 0h1m1 0h3m1 0h5m4 0h2m1 0h2m4 0h1m1 0h1m1 0h1M2 20.5h2m1 0h1m2 0h1m2 0h1m1 0h1m1 0h2m3 0h1m1 0h2m3 0h6m1 0h1m2 0h2M3 21.5h2m1 0h1m5 0h1m1 0h1m3 0h1m4 0h1m2 0h1m2 0h6m3 0h1M2 22.5h3m1 0h5m1 0h1m1 0h1m1 0h1m1 0h2m4 0h1m1 0h2m3 0h2m1 0h1m1 0h1M4 23.5h2m3 0h1m1 0h1m1 0h4m1 0h2m1 0h6m3 0h2m3 0h1m1 0h1M2 24.5h1m1 0h1m1 0h3m2 0h2m1 0h2m1 0h3m2 0h3m1 0h1m1 0h4m1 0h3m1 0h2M3 25.5h1m1 0h1m1 0h1m1 0h2m1 0h2m2 0h5m2 0h1m7 0h1m1 0h2m2 0h2M2 26.5h2m3 0h2m1 0h1m4 0h2m1 0h1m2 0h1m2 0h1m1 0h3m2 0h2m1 0h1m1 0h2M2 27.5h2m1 0h1m3 0h1m3 0h1m3 0h1m2 0h1m1 0h2m1 0h1m1 0h1m2 0h2m1 0h1M2 28.5h1m3 0h1m1 0h1m6 0h1m1 0h5m1 0h2m1 0h1m1 0h8m1 0h2M2 29.5h1m1 0h1m1 0h2m4 0h2m3 0h1m3 0h6m1 0h2m2 0h3m3 0h1M2 30.5h1m3 0h1m1 0h1m4 0h1m1 0h3m1 0h1m1 0h1m2 0h1m2 0h2m1 0h7M10 31.5h3m1 0h2m4 0h3m2 0h1m3 0h2m3 0h2M2 32.5h7m6 0h1m1 0h2m1 0h1m2 0h2m3 0h1m1 0h1m1 0h1m1 0h1m1 0h3M2 33.5h1m5 0h1m1 0h2m2 0h1m6 0h5m2 0h1m1 0h1m3 0h2m1 0h2M2 34.5h1m1 0h3m1 0h1m1 0h3m2 0h1m4 0h2m2 0h11m1 0h1M2 35.5h1m1 0h3m1 0h1m1 0h3m2 0h5m3 0h1m1 0h1m2 0h5m1 0h3m1 0h1M2 36.5h1m1 0h3m1 0h1m1 0h2m1 0h1m1 0h1m4 0h1m5 0h1m1 0h4m5 0h2M2 37.5h1m5 0h1m2 0h1m2 0h1m1 0h1m1 0h1m3 0h2m1 0h2m2 0h2m1 0h1m1 0h1m3 0h1M2 38.5h7m1 0h1m2 0h2m1 0h1m2 0h1m1 0h1m4 0h3m2 0h1m2 0h5\"/><\/svg>\n"}],"arbeitsblaetter":[{"label":"Arbeitsblatt","dateien":[{"name":"achterbahn.pdf","href":"ab/achterbahn.pdf"},{"name":"achterbahn-hilfen.pdf","href":"ab/achterbahn-hilfen.pdf"}]}]},{"id":"ueberholvorgang","titel":"Der Überholvorgang","kurztext":"Ein Auto überholt einen Lastwagen – Zeit-Ort- und Zeit-Geschwindigkeit-Diagramm zeigen, wann der Überholvorgang beginnt und endet und welche Strecke er braucht.","jahrgang":["Ph 10"],"thema":"Bewegungen","niveau":[],"marke":"neu","simulationen":[{"label":"Animation","href":"sim/ueberholvorgang.html","qr":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 41 41\" shape-rendering=\"crispEdges\"><path fill=\"none\" d=\"M0 0h41v41H0z\"/><path stroke=\"currentColor\" d=\"M2 2.5h7m7 0h2m2 0h3m1 0h2m1 0h1m2 0h1m1 0h7M2 3.5h1m5 0h1m2 0h2m1 0h2m2 0h1m1 0h1m1 0h2m5 0h2m1 0h1m5 0h1M2 4.5h1m1 0h3m1 0h1m1 0h2m2 0h1m3 0h1m1 0h1m1 0h4m2 0h3m1 0h1m1 0h3m1 0h1M2 5.5h1m1 0h3m1 0h1m1 0h2m3 0h5m1 0h2m1 0h6m2 0h1m1 0h3m1 0h1M2 6.5h1m1 0h3m1 0h1m1 0h1m5 0h1m1 0h8m4 0h1m1 0h1m1 0h3m1 0h1M2 7.5h1m5 0h1m1 0h2m1 0h1m2 0h1m1 0h1m3 0h1m5 0h2m2 0h1m5 0h1M2 8.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M10 9.5h1m5 0h3m1 0h4m1 0h1m2 0h3M2 10.5h1m1 0h5m3 0h1m4 0h1m2 0h2m2 0h1m1 0h3m1 0h1m1 0h5M4 11.5h1m1 0h1m3 0h2m1 0h1m3 0h7m1 0h1m4 0h1m2 0h1m2 0h2M5 12.5h1m1 0h6m1 0h1m5 0h1m2 0h2m1 0h1m2 0h2m1 0h2m1 0h1m1 0h2M2 13.5h2m2 0h2m1 0h2m3 0h1m3 0h1m1 0h1m1 0h2m1 0h1m2 0h1m1 0h1m2 0h1m4 0h1M3 14.5h4m1 0h1m2 0h1m3 0h2m2 0h1m4 0h1m1 0h3m2 0h2m1 0h5M5 15.5h3m1 0h5m4 0h2m1 0h1m1 0h1m1 0h1m4 0h1m2 0h1M6 16.5h1m1 0h4m3 0h1m1 0h3m2 0h1m1 0h1m1 0h2m1 0h3m1 0h3m1 0h2M2 17.5h1m6 0h1m1 0h2m1 0h1m4 0h7m3 0h1m3 0h2m2 0h2M3 18.5h1m3 0h2m1 0h1m4 0h4m2 0h2m1 0h2m1 0h2m3 0h1m1 0h1m1 0h3M4 19.5h4m2 0h1m4 0h1m1 0h1m1 0h4m2 0h1m1 0h1m5 0h1m1 0h1m1 0h1M2 20.5h1m1 0h1m1 0h5m1 0h1m2 0h1m1 0h2m1 0h1m2 0h1m2 0h7m1 0h1m2 0h2M2 21.5h1m1 0h2m1 0h1m1 0h1m3 0h1m2 0h2m5 0h1m5 0h6m3 0h1M2 22.5h1m2 0h2m1 0h3m1 0h1m1 0h1m1 0h4m1 0h1m2 0h4m3 0h2m1 0h1m1 0h1M2 23.5h2m1 0h2m2 0h1m2 0h2m1 0h1m2 0h1m2 0h6m3 0h2m3 0h1m1 0h1M2 24.5h3m1 0h1m1 0h11m1 0h1m1 0h2m2 0h1m1 0h4m1 0h3m1 0h2M2 25.5h1m4 0h1m7 0h1m1 0h2m4 0h2m3 0h1m2 0h1m1 0h2m2 0h2M3 26.5h1m1 0h1m2 0h6m1 0h1m4 0h2m2 0h1m1 0h3m2 0h2m1 0h1m1 0h2M2 27.5h1m2 0h1m1 0h1m5 0h2m1 0h3m2 0h3m1 0h1m1 0h2m1 0h2m1 0h1M2 28.5h1m1 0h5m5 0h3m2 0h2m2 0h2m3 0h8m1 0h2M2 29.5h1m1 0h2m1 0h1m1 0h5m4 0h1m2 0h5m2 0h2m2 0h3m2 0h2M2 30.5h1m2 0h1m2 0h3m8 0h1m1 0h1m2 0h2m1 0h2m1 0h8M10 31.5h2m2 0h2m3 0h4m2 0h1m3 0h2m3 0h2M2 32.5h7m2 0h1m1 0h2m1 0h4m4 0h1m2 0h1m2 0h1m1 0h1m1 0h1m1 0h3M2 33.5h1m5 0h1m1 0h1m2 0h3m3 0h5m1 0h1m4 0h1m3 0h2m1 0h2M2 34.5h1m1 0h3m1 0h1m1 0h1m3 0h1m1 0h1m1 0h1m2 0h1m2 0h11m1 0h1M2 35.5h1m1 0h3m1 0h1m1 0h3m2 0h1m1 0h1m1 0h3m1 0h1m1 0h1m3 0h4m1 0h3m1 0h1M2 36.5h1m1 0h3m1 0h1m1 0h3m1 0h1m1 0h3m1 0h1m1 0h1m3 0h1m1 0h4m5 0h2M2 37.5h1m5 0h1m2 0h1m1 0h2m2 0h1m3 0h3m2 0h1m2 0h2m1 0h1m1 0h1m3 0h1M2 38.5h7m1 0h1m1 0h1m2 0h1m1 0h1m1 0h1m5 0h4m2 0h1m2 0h5\"/><\/svg>\n"}],"arbeitsblaetter":[{"label":"Arbeitsblatt","dateien":[{"name":"ueberholvorgang.pdf","href":"ab/ueberholvorgang.pdf"},{"name":"ueberholvorgang-hilfen.pdf","href":"ab/ueberholvorgang-hilfen.pdf"}]}]},{"id":"reaktion-bremsweg","titel":"Reaktion und Anhalteweg","kurztext":"Miss die Reaktionszeit mit und ohne Ablenkung und untersuche, wie Reaktionsweg und Bremsweg vom Bewegungszustand abhängen.","jahrgang":["Ph 10"],"thema":"Bewegungen","niveau":[],"marke":"neu","simulationen":[{"label":"Animation","href":"sim/reaktion-bremsweg.html","qr":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 41 41\" shape-rendering=\"crispEdges\"><path fill=\"none\" d=\"M0 0h41v41H0z\"/><path stroke=\"currentColor\" d=\"M2 2.5h7m2 0h1m2 0h1m2 0h2m2 0h2m1 0h2m1 0h1m2 0h1m1 0h7M2 3.5h1m5 0h1m3 0h1m1 0h3m3 0h1m2 0h1m2 0h1m2 0h1m2 0h1m5 0h1M2 4.5h1m1 0h3m1 0h1m1 0h1m1 0h2m1 0h4m1 0h1m2 0h4m1 0h1m3 0h1m1 0h3m1 0h1M2 5.5h1m1 0h3m1 0h1m1 0h2m1 0h1m2 0h2m1 0h1m1 0h2m1 0h1m1 0h4m2 0h1m1 0h3m1 0h1M2 6.5h1m1 0h3m1 0h1m1 0h1m1 0h1m2 0h1m4 0h6m4 0h1m1 0h1m1 0h3m1 0h1M2 7.5h1m5 0h1m1 0h2m1 0h1m1 0h2m5 0h1m5 0h2m2 0h1m5 0h1M2 8.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M10 9.5h1m1 0h2m2 0h1m3 0h4m1 0h1m2 0h3M2 10.5h1m1 0h5m6 0h1m1 0h1m1 0h1m1 0h1m2 0h1m1 0h3m1 0h1m1 0h5M2 11.5h1m1 0h3m3 0h1m1 0h1m1 0h1m1 0h8m1 0h1m4 0h1m2 0h1m2 0h2M5 12.5h1m1 0h2m6 0h1m4 0h1m2 0h2m4 0h2m1 0h2m1 0h1m1 0h2M2 13.5h3m4 0h2m1 0h3m1 0h1m1 0h1m1 0h4m4 0h1m1 0h1m2 0h1m4 0h1M6 14.5h4m1 0h1m2 0h1m4 0h1m1 0h1m2 0h5m2 0h2m1 0h5M5 15.5h3m6 0h1m1 0h1m1 0h2m1 0h1m1 0h1m1 0h1m4 0h1m2 0h1M3 16.5h1m2 0h3m2 0h1m1 0h2m1 0h3m3 0h3m1 0h1m2 0h3m1 0h3m1 0h2M2 17.5h1m1 0h1m1 0h2m8 0h1m4 0h5m2 0h2m3 0h2m2 0h2M2 18.5h1m1 0h5m1 0h1m1 0h1m1 0h2m1 0h3m1 0h1m2 0h5m3 0h1m1 0h1m1 0h3M3 19.5h1m1 0h1m1 0h1m4 0h1m1 0h4m1 0h3m3 0h3m5 0h1m1 0h1m1 0h1M3 20.5h1m1 0h9m2 0h3m1 0h1m1 0h2m2 0h7m1 0h1m2 0h2M2 21.5h2m1 0h1m3 0h2m1 0h1m4 0h1m3 0h3m1 0h1m3 0h6m3 0h1M5 22.5h1m2 0h5m2 0h5m4 0h4m3 0h2m1 0h1m1 0h1M2 23.5h2m2 0h2m3 0h1m4 0h1m1 0h2m1 0h2m1 0h4m2 0h2m3 0h1m1 0h1M2 24.5h2m3 0h4m2 0h1m1 0h4m3 0h3m1 0h2m1 0h3m1 0h3m1 0h2M2 25.5h1m4 0h1m2 0h1m2 0h1m3 0h2m1 0h1m2 0h2m3 0h1m2 0h1m1 0h2m2 0h2M2 26.5h3m1 0h1m1 0h1m5 0h1m1 0h1m3 0h2m2 0h1m1 0h3m2 0h2m1 0h1m1 0h2M2 27.5h4m1 0h1m3 0h2m1 0h5m1 0h6m1 0h2m1 0h2m1 0h1M2 28.5h1m1 0h2m1 0h2m1 0h3m2 0h2m2 0h2m1 0h3m3 0h8m1 0h2M2 29.5h1m1 0h4m3 0h1m1 0h1m1 0h1m2 0h1m3 0h4m2 0h2m2 0h3m2 0h1M2 30.5h1m2 0h4m5 0h3m2 0h1m4 0h2m1 0h2m1 0h8M10 31.5h1m1 0h1m1 0h2m3 0h5m1 0h1m3 0h2m3 0h2M2 32.5h7m3 0h1m1 0h1m2 0h3m8 0h1m1 0h1m1 0h1m1 0h1m1 0h3M2 33.5h1m5 0h1m1 0h1m1 0h2m1 0h2m2 0h7m4 0h1m3 0h2m1 0h2M2 34.5h1m1 0h3m1 0h1m1 0h3m1 0h3m1 0h1m2 0h1m2 0h11m1 0h1M2 35.5h1m1 0h3m1 0h1m1 0h8m1 0h7m3 0h4m1 0h3m1 0h1M2 36.5h1m1 0h3m1 0h1m1 0h1m2 0h1m1 0h4m1 0h1m1 0h1m5 0h4m5 0h2M2 37.5h1m5 0h1m3 0h1m3 0h2m3 0h3m2 0h1m2 0h2m1 0h1m1 0h1m3 0h1M2 38.5h7m1 0h4m2 0h2m1 0h1m5 0h4m2 0h1m2 0h5\"/><\/svg>\n"}],"arbeitsblaetter":[{"label":"Arbeitsblatt","dateien":[{"name":"reaktion-bremsweg.pdf","href":"ab/reaktion-bremsweg.pdf"},{"name":"reaktion-bremsweg-hilfen.pdf","href":"ab/reaktion-bremsweg-hilfen.pdf"}]}]}]}</script>
+<script>
+(()=>{var _="physik-simulationen:ok";var A=()=>globalThis.crypto;async function O(e,t){let{subtle:n}=A(),r=await n.importKey("raw",new TextEncoder().encode(e),"PBKDF2",!1,["deriveKey"]);return n.deriveKey({name:"PBKDF2",salt:t,iterations:6e5,hash:"SHA-256"},r,{name:"AES-GCM",length:256},!0,["encrypt","decrypt"])}async function E(e,t){let n=e.slice(0,12),r=e.slice(12);return new Uint8Array(await A().subtle.decrypt({name:"AES-GCM",iv:n},t,r))}function he(e){let t="";for(let n of e)t+=String.fromCharCode(n);return btoa(t)}function pe(e){let t=atob(e),n=new Uint8Array(t.length);for(let r=0;r<t.length;r++)n[r]=t.charCodeAt(r);return n}async function K(e){return he(new Uint8Array(await A().subtle.exportKey("raw",e)))}function V(e){return A().subtle.importKey("raw",pe(e),{name:"AES-GCM",length:256},!0,["encrypt","decrypt"])}function Z(e,t){return t?e.jahrgang.includes(t.jahrgang)?!t.niveau||e.niveau.length===0||e.niveau.includes(t.niveau):!1:!0}var F=e=>String(e).normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();function D(e,t){let n=F(t).trim();return!n||F(`${e.titel} ${e.thema??""}`).includes(n)}function Q(e,t){return t?.niveau&&e.niveau.includes(t.niveau)?{niveau:t.niveau,umschalter:[]}:e.niveau.length>1?{niveau:e.niveau.includes("eA")?"eA":e.niveau[0],umschalter:[...e.niveau]}:{niveau:e.niveau[0]??"",umschalter:[]}}var I=e=>t=>!e||!t.niveau||t.niveau===e;function X(e,t){let n=e.simulationen.filter(I(t)),r=n.length>1,s=[];for(let i of n){let l=r?` ${i.label}`:"";s.push({art:"start",href:i.href,text:`Starten${l}`}),s.push({art:"qr",href:i.href,text:`QR-Code${l}`}),s.push({art:"html",href:i.href,download:i.href.split("/").pop(),text:`HTML${l}`})}for(let i of e.arbeitsblaetter.filter(I(t)))i.dateien.forEach((l,u)=>{let B=u===0?t?"Arbeitsblatt":i.label:/hilfen/i.test(l.name)?"Hilfen":`${t?"Arbeitsblatt":i.label} (Teil ${u+1})`;s.push({art:"datei",href:l.href,download:l.name,text:B})});return s}function Y(e,t){let n=s=>t&&s.endsWith(` ${t}`)?s.slice(0,-t.length-1):s,r=(e?.dateien??[]).filter(I(t)).map(s=>({datei:s,label:n(s.label)}));return e?.zip&&r.push({datei:e.zip,label:"alles (ZIP)"}),r}var R="sammlung-schluessel",me="Passwort falsch",ge="Das Passwort wurde ge\xE4ndert \u2013 bitte neu anmelden.",G="Bitte \xFCber die Internetadresse oder <code>npm run sammlung -- --zeigen</code> \xF6ffnen.",a=e=>document.querySelector(e),S=e=>[...document.querySelectorAll(e)],T=JSON.parse(a("#katalog").textContent),k=class extends Error{},ee=e=>{try{return window[e]??null}catch{return null}},J=()=>["localStorage","sessionStorage"].map(ee).filter(Boolean),w={lies(){for(let e of J())try{let t=e.getItem(R);if(t)return t}catch{}return null},schreibe(e,t){this.loesche();try{ee(t?"localStorage":"sessionStorage")?.setItem(R,e)}catch{}},loesche(){for(let e of J())try{e.removeItem(R)}catch{}}};function c(e,t={},n=[]){let r=document.createElement(e);for(let[s,i]of Object.entries(t))s==="text"?r.textContent=i:s==="klasse"?r.className=i:r.setAttribute(s,i);return r.append(...n),r}var be=e=>e.replace("Pr\xFCfungsfassung","Pr\xFCfungs\xADfassung"),y=(e,t)=>[c("span",{klasse:"sym","aria-hidden":"true",text:e}),c("span",{klasse:"txt",text:be(t)})],d={kurs:null,suche:""},te=new Map(T.versuche.map(e=>[e.id,e])),ve=new Map(T.werkzeuge.map(e=>[e.id,e]));function q(){let e=d.kurs?.name??"alle";for(let n of S("[data-kurs]"))n.setAttribute("aria-pressed",String(n.dataset.kurs===e));let t=0;for(let n of S(".karte[data-id]")){let r=te.get(n.dataset.id),s=!!r&&Z(r,d.kurs)&&D(r,d.suche);n.hidden=!s,s&&t++}for(let n of S(".karte[data-werkzeug]")){let r=ve.get(n.dataset.werkzeug);n.hidden=!(r&&!d.kurs&&D(r,d.suche)),n.hidden||t++}a("#leer-hinweis").hidden=t>0}a("#filter").addEventListener("click",e=>{let t=e.target.closest("[data-kurs]");t&&(d.kurs=t.dataset.kurs==="alle"?null:{name:t.dataset.kurs,jahrgang:t.dataset.jahrgang,niveau:t.dataset.stufe??""},q())});a("#suche").addEventListener("input",e=>{d.suche=e.target.value,q()});a("#filter-zuruecksetzen").addEventListener("click",()=>{d.kurs=null,d.suche="",a("#suche").value="",q()});var f=a("#blatt"),P=a("#schleier"),z=a(".app"),o=null,we='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M3 3h8v8H3zm2 2v4h4V5zm8-2h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4zm8-2h3v3h-3zm5 0h3v3h-3zm-5 5h3v3h-3zm5 0h3v3h-3z"/></svg>',L={start:"\u25B6\uFE0E",html:"\u2193",datei:"\u25A4",hilfen:"\u2726"};function ye(e,t){if(e.art==="start")return c("a",{klasse:"aktion haupt","data-start":e.href,href:e.href,target:"_blank",rel:"noopener"},y(L.start,e.text));if(e.art==="qr"){let r=c("button",{type:"button",klasse:"aktion glas2","data-qr":e.href,"aria-label":`${e.text} f\xFCr ${t.titel} zeigen`},y("",e.text));return r.querySelector(".sym").innerHTML=we,r}let n=e.art==="html"?L.html:/^Hilfen/.test(e.text)?L.hilfen:L.datei;return c("a",{klasse:"aktion glas2",href:e.href,download:e.download},y(n,e.text))}function ne(){let{v:e,niveau:t,umschalter:n}=o;a("#blatt-meta").textContent=[e.jahrgang.join(", "),t].filter(Boolean).join(" \xB7 ");let r=a("#blatt-niveau");r.hidden=n.length===0,r.replaceChildren(...n.map(s=>c("button",{type:"button",klasse:"segment-knopf","data-sheet-niveau":s,"aria-pressed":String(s===t)},[s]))),a("#blatt-aktionen").replaceChildren(...X(e,t).map(s=>ye(s,e))),de()}var v=null;function re(e){let t=document.body.style;if(e&&v===null)v=window.scrollY,Object.assign(t,{position:"fixed",top:`-${v}px`,left:"0",right:"0",width:"100%"});else if(!e&&v!==null){let n=v;v=null,Object.assign(t,{position:"",top:"",left:"",right:"",width:""}),window.scrollTo(0,n)}}function ke(e,t){o&&$(!1),o={v:e,...Q(e,d.kurs),ausloeser:t},a("#blatt-titel").textContent=e.titel,a("#blatt-text").textContent=e.kurztext??"",f.querySelector(".mini use").setAttribute("href",`#kachel-${e.id}`),ne(),re(!0),P.hidden=!1,f.hidden=!1,z.inert=!0,z.setAttribute("aria-hidden","true"),f.scrollTop=0,f.focus()}function $(e=!0){if(!o)return;let{ausloeser:t}=o;o=null,f.hidden=!0,P.hidden=!0,z.inert=!1,z.removeAttribute("aria-hidden"),f.querySelector(".lehrerspalte")?.remove(),a("#blatt-aktionen").replaceChildren(),a("#blatt-niveau").replaceChildren(),f.querySelector(".mini use").removeAttribute("href"),re(!1),e&&t?.isConnected&&t.focus()}document.addEventListener("click",e=>{let t=e.target.closest("[data-oeffnen]");if(t){let s=te.get(t.dataset.oeffnen);s&&ke(s,t);return}let n=e.target.closest("[data-sheet-niveau]");if(n&&o&&n.dataset.sheetNiveau!==o.niveau){o.niveau=n.dataset.sheetNiveau,ne(),f.querySelector(`[data-sheet-niveau="${o.niveau}"]`)?.focus();return}let r=e.target.closest("[data-qr]");r&&Ae(r)});P.addEventListener("click",()=>$());a("#blatt-zu").addEventListener("click",()=>$());var h=a("#qr-ebene"),x=null;function Ae(e){let t=o?.v,n=t?.simulationen.find(r=>r.href===e.dataset.qr);n&&(h.querySelector(".qr-code").innerHTML=n.qr,a("#qr-titel").textContent=t.simulationen.length>1?`${t.titel} \u2013 ${n.label}`:t.titel,h.querySelector(".qr-adresse").textContent=T.basisAdresse+n.href,x=e,h.hidden=!1,h.focus())}function se(){h.hidden||(h.hidden=!0,h.querySelector(".qr-code").innerHTML="",x?.isConnected&&x.focus(),x=null)}h.addEventListener("click",se);document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(!h.hidden){e.preventDefault(),se();return}p.open||o&&(e.preventDefault(),$())}});var p=a("#anmelde-dialog"),j=a("#anmelde-meldung"),g=null,C=null,b=0,Ee=(()=>{let e=atob(T.salz);return Uint8Array.from(e,t=>t.charCodeAt(0))})(),H=()=>!!globalThis.crypto?.subtle;async function M(e){let t;try{t=await fetch(e,{cache:"no-store"})}catch{throw new k(e)}if(!t.ok)throw new k(e);return new Uint8Array(await t.arrayBuffer())}async function ae(e,t){try{return new TextDecoder().decode(await E(e,t))===_}catch{return!1}}function m(e,{html:t=!1,info:n=!1}={}){j.classList.toggle("info",n),t?j.innerHTML=e:j.textContent=e}function ie(e="",t=!1){m(e,{info:t}),a("#passwort").value="",p.open||(typeof p.showModal=="function"?p.showModal():p.setAttribute("open","")),a("#passwort").focus()}function oe(){typeof p.close=="function"?p.close():p.removeAttribute("open")}function le(e){a("#anmelden").hidden=e,a("#abmelden").hidden=!e}a("#anmelden").addEventListener("click",()=>{ie(),(location.protocol==="file:"||!H())&&m(G,{html:!0,info:!0})});a("#anmelden-abbrechen").addEventListener("click",oe);p.addEventListener("close",()=>{a("#abmelden").hidden&&!o&&a("#anmelden").focus()});a("#anmelde-formular").addEventListener("submit",async e=>{e.preventDefault();let t=a("#passwort").value.normalize("NFC");if(!t){m("Bitte das Passwort eingeben.");return}if(!H()){m(G,{html:!0,info:!0});return}let n=a("#anmelden-los");n.disabled=!0,n.setAttribute("aria-busy","true"),m("Passwort wird gepr\xFCft \u2026",{info:!0}),b++;try{let r=await M("geheim/pruefung.enc"),s=await O(t,Ee);if(!await ae(r,s)){m(me),a("#passwort").select();return}await Le(s),w.schreibe(await K(s),a("#angemeldet-bleiben").checked),oe(),o||a("#abmelden").focus()}catch(r){r instanceof k?m(G,{html:!0,info:!0}):m("Die Anmeldung ist fehlgeschlagen. Bitte die Seite neu laden und erneut versuchen.")}finally{n.disabled=!1,n.removeAttribute("aria-busy")}});a("#abmelden").addEventListener("click",()=>{b++,g=null,C=null,fe();for(let e of S(".lehrerspalte"))e.remove();le(!1),a("#anmelden").focus(),w.loesche()});async function Le(e){ue(e,await ce(e))}async function ce(e){return JSON.parse(new TextDecoder().decode(await E(await M("geheim/lehrkraft.json.enc"),e)))}function ue(e,t){fe(),g=e,C=t,le(!0),de()}async function Se(){let e=w.lies();if(!e||!H()||location.protocol==="file:")return;let t=b,n=()=>b!==t||g!==null,r;try{r=await V(e)}catch{n()||w.loesche();return}let s;try{s=await M("geheim/pruefung.enc")}catch{return}let i=await ae(s,r);if(!n()){if(!i){w.loesche(),ie(ge,!0);return}try{let l=await ce(r);n()||ue(r,l)}catch{}}}var xe={pdf:"application/pdf",html:"text/html",zip:"application/zip"},ze=e=>xe[e.split(".").pop().toLowerCase()]??"application/octet-stream",W={neu:"neu",aktualisiert:"aktualisiert"};function Ce(e){return/^Lösung/.test(e)?"\u2713":/^LN/.test(e)?"\u270E":/^EH/.test(e)?"\u2611\uFE0E":/Prüfungsfassung/.test(e)?"\u29C9":/ZIP/.test(e)?"\u21E3":"\u2193"}function Ne(e,t,n){let r=y(Ce(e),e);n&&r.push(c("span",{klasse:`lehrer-marke ${n}`,title:W[n]??n,"aria-label":`(${W[n]??n})`,role:"img"}));let s=c("button",{type:"button",klasse:"aktion lehrer","data-lehrer-datei":t.datei},r);return s.addEventListener("click",()=>{$e(t,s,e).catch(()=>{})}),s}function de(){if(f.querySelector(".lehrerspalte")?.remove(),!o||!g||!C)return;let e=C.versuche?.[o.v.id];if(!e)return;let t=c("div",{klasse:"lehrer-knoepfe"},Y(e,o.niveau).map(({datei:n,label:r})=>Ne(r,n,n.marke)));f.append(c("section",{klasse:"lehrerspalte","aria-labelledby":"lehrer-titel"},[c("h3",{id:"lehrer-titel",text:"Lehrkraft"}),t]))}function Te(e,t,n=!1){let r=e.closest(".lehrerspalte");if(!r)return;r.querySelector(".karten-meldung")?.remove();let s=c("p",{klasse:`karten-meldung${n?" info":""}`,role:"status"});s.append(...t),r.append(s)}var qe=12e4,N=new Set;function fe(){for(let e of N)clearTimeout(e.timer),URL.revokeObjectURL(e.url);N.clear()}async function $e(e,t,n){if(!g||t.getAttribute("aria-busy")==="true")return;t.setAttribute("aria-busy","true"),t.closest(".lehrerspalte")?.querySelector(".karten-meldung")?.remove();let r=b,s=g;try{let i=await E(await M(e.enc),s);if(b!==r||g!==s||!t.isConnected)return;let l=URL.createObjectURL(new Blob([i],{type:ze(e.datei)})),u=c("a",{klasse:"aktion lehrer bereit",href:l,download:e.datei,"data-lehrer-datei":e.datei,"aria-label":`${n} \u2013 bereit, zum Speichern tippen`},y("\u2193",`${n}: bereit \u2013 zum Speichern tippen`));u.hidden=t.hidden;let B=document.activeElement===t;t.removeAttribute("aria-busy"),t.replaceWith(u),B&&u.focus();let U={url:l,timer:0};U.timer=setTimeout(()=>{N.delete(U),URL.revokeObjectURL(l),u.isConnected&&(t.hidden=u.hidden,u.replaceWith(t))},qe),N.add(U),u.click()}catch{if(b!==r||!t.isConnected)return;Te(t,[`\u201E${e.datei}\u201C konnte nicht geladen werden. Bitte die Seite neu laden und erneut versuchen.`])}finally{t.removeAttribute("aria-busy")}}q();Se().catch(()=>{});})();
+
+</script>
+</body>
+</html>
